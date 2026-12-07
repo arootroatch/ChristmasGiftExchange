@@ -7,8 +7,13 @@ export function dateKey(date, tz) {
 }
 
 export function dayKeys(now, tz, n) {
+    const today = new Date(`${dateKey(now, tz)}T00:00:00Z`);
     const keys = [];
-    for (let i = n - 1; i >= 0; i--) keys.push(dateKey(new Date(now.getTime() - i * DAY_MS), tz));
+    for (let i = n - 1; i >= 0; i--) {
+        const day = new Date(today);
+        day.setUTCDate(today.getUTCDate() - i);
+        keys.push(day.toISOString().slice(0, 10));
+    }
     return keys;
 }
 

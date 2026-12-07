@@ -82,7 +82,8 @@ function engagementPanel({totalUsers, wishlistUsers, linkDraws, linkExchanges, p
             ${stat('Participants (all-time)', fmt(totalUsers))}
             ${stat('Participants this month', fmt(participants.total))}
             ${stat('Avg group size', fmt(participants.avgGroupSize))}
-            ${stat('Organizers this month', `${fmt(organizers.withAccount)} with account · ${fmt(organizers.anonymous)} anonymous · ${fmt(organizers.repeat)} repeat`)}
+            ${stat('Exchanges this month', `${fmt(organizers.withAccount)} by signed-in organizers · ${fmt(organizers.anonymous)} anonymous`)}
+            ${stat('Repeat organizers this month', fmt(organizers.repeat))}
         </section>`;
 }
 

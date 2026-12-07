@@ -5,8 +5,7 @@ import {ok} from "../shared/responses.mjs";
 function resolveTimezone(tz) {
     if (!tz) return "UTC";
     try {
-        new Intl.DateTimeFormat("en-US", {timeZone: tz});
-        return tz;
+        return new Intl.DateTimeFormat("en-US", {timeZone: tz}).resolvedOptions().timeZone;
     } catch {
         return "UTC";
     }

@@ -31,6 +31,13 @@ describe("adminStats", () => {
         it("returns n day keys ending today, oldest first", () => {
             expect(dayKeys(new Date("2026-12-06T12:00Z"), "UTC", 3)).toEqual(["2026-12-04", "2026-12-05", "2026-12-06"]);
         });
+
+        it("yields each calendar day once across a DST change", () => {
+            const keys = dayKeys(new Date("2026-12-07T05:30Z"), "America/Chicago", 60);
+            expect(new Set(keys).size).toBe(60);
+            expect(keys.at(-1)).toBe("2026-12-06");
+            expect(keys[0]).toBe("2026-10-08");
+        });
     });
 
     describe("dateKey", () => {

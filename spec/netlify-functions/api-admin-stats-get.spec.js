@@ -67,4 +67,10 @@ describe("api-admin-stats-get", () => {
         expect(response.statusCode).toBe(200);
         expect(body.timezone).toBe("UTC");
     });
+
+    it("canonicalizes timezone casing before querying", async () => {
+        const {response, body} = await fetchStats("america/chicago");
+        expect(response.statusCode).toBe(200);
+        expect(body.timezone).toBe("America/Chicago");
+    });
 });

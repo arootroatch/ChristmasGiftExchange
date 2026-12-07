@@ -126,7 +126,8 @@ describe('dashboardSection', () => {
     expect(rowValue('#dashboard-engagement', 'Participants (all-time)')).toBe('1,203');
     expect(rowValue('#dashboard-engagement', 'Participants this month')).toBe('980');
     expect(rowValue('#dashboard-engagement', 'Avg group size')).toBe('7.2');
-    expect(rowValue('#dashboard-engagement', 'Organizers this month')).toBe('120 with account · 30 anonymous · 18 repeat');
+    expect(rowValue('#dashboard-engagement', 'Exchanges this month')).toBe('120 by signed-in organizers · 30 anonymous');
+    expect(rowValue('#dashboard-engagement', 'Repeat organizers this month')).toBe('18');
   });
 
   it('shows a dash instead of a percentage when there is nothing to divide', async () => {
