@@ -2,7 +2,7 @@ import {describe, it, expect, beforeAll, afterAll, afterEach} from "vitest";
 import {ObjectId} from "mongodb";
 import {setupMongo, teardownMongo, cleanCollections} from "../shared/mongoSetup.js";
 import {makeExchange, makeLinkExchange, makeUser, seedExchange, seedLinkExchange, seedUsers} from "../shared/testData.js";
-import {classifyLog, dateKey, dayKeys, healthStats, usageStats} from "../../netlify/shared/adminStats.mjs";
+import {classifyLog, dateKey, dayKeys, engagementStats, healthStats, usageStats} from "../../netlify/shared/adminStats.mjs";
 
 const NOW = new Date("2026-12-06T18:00:00Z");
 const hoursAgo = (h) => new Date(NOW.getTime() - h * 60 * 60 * 1000);
@@ -172,6 +172,63 @@ describe("adminStats", () => {
             const usage = await usageStats({now: NOW, tz: "UTC"});
             expect(usage.thisMonth.newUsers).toBe(1);
             expect(usage.today.newUsers).toBe(0);
+        });
+    });
+
+    describe("engagementStats", () => {
+        it("returns zeros for an empty database", async () => {
+            expect(await engagementStats({now: NOW, tz: "UTC"})).toEqual({
+                totalUsers: 0,
+                wishlistUsers: 0,
+                linkDraws: {drawn: 0, total: 0},
+                linkExchanges: {total: 0, fullyDrawn: 0, stalled: 0},
+                participants: {total: 0, avgGroupSize: 0},
+                organizers: {withAccount: 0, anonymous: 0, repeat: 0},
+            });
+        });
+
+        it("counts all participants and those with a wishlist or wish items", async () => {
+            await seedUsers(db,
+                makeUser({email: "a@x.com", wishlists: [{url: "https://x.com/list", title: "List"}]}),
+                makeUser({email: "b@x.com", wishItems: [{url: "https://x.com/item", title: "Item", price: 0}]}),
+                makeUser({email: "c@x.com"}),
+            );
+            const engagement = await engagementStats({now: NOW, tz: "UTC"});
+            expect(engagement.totalUsers).toBe(3);
+            expect(engagement.wishlistUsers).toBe(2);
+        });
+
+        const drawState = (...drawn) => drawn.map((hasDrawn, i) => ({name: `P${i}`, recipient: `R${i}`, hasDrawn}));
+
+        it("summarizes link draw progress and stalled link exchanges", async () => {
+            await seedLinkExchange(db, makeLinkExchange({createdAt: daysAgo(10), participants: drawState(true, true)}));
+            await seedLinkExchange(db, makeLinkExchange({createdAt: daysAgo(10), participants: drawState(true, false, false)}));
+            await seedLinkExchange(db, makeLinkExchange({createdAt: daysAgo(2), participants: drawState(false, false)}));
+            const engagement = await engagementStats({now: NOW, tz: "UTC"});
+            expect(engagement.linkDraws).toEqual({drawn: 3, total: 7});
+            expect(engagement.linkExchanges).toEqual({total: 3, fullyDrawn: 1, stalled: 1});
+        });
+
+        it("totals this month's participants and average group size", async () => {
+            const ids = (n) => Array.from({length: n}, () => new ObjectId());
+            await seedExchange(db, makeExchange({createdAt: daysAgo(1), participants: ids(4)}));
+            await seedLinkExchange(db, makeLinkExchange({createdAt: daysAgo(2), participants: drawState(false, false, false)}));
+            await seedExchange(db, makeExchange({createdAt: daysAgo(10), participants: ids(10)}));
+            const engagement = await engagementStats({now: NOW, tz: "UTC"});
+            expect(engagement.participants).toEqual({total: 7, avgGroupSize: 3.5});
+        });
+
+        it("counts this month's organizers with and without accounts, and repeat organizers", async () => {
+            const x = new ObjectId();
+            const y = new ObjectId();
+            const anonymous = makeExchange({createdAt: daysAgo(1)});
+            delete anonymous.organizer;
+            await seedExchange(db, makeExchange({createdAt: daysAgo(1), organizer: x}));
+            await seedLinkExchange(db, makeLinkExchange({createdAt: daysAgo(40), organizer: x}));
+            await seedLinkExchange(db, makeLinkExchange({createdAt: daysAgo(2), organizer: y}));
+            await seedExchange(db, anonymous);
+            const engagement = await engagementStats({now: NOW, tz: "UTC"});
+            expect(engagement.organizers).toEqual({withAccount: 2, anonymous: 1, repeat: 1});
         });
     });
 });

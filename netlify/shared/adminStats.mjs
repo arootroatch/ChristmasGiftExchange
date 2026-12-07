@@ -109,3 +109,79 @@ export async function usageStats({now, tz}) {
     });
     return {today: {...zeros(), ...counts.get(todayKey)}, thisMonth, daily};
 }
+
+const STALLED_AFTER_DAYS = 7;
+
+async function linkDrawStats(linkCol, now) {
+    const stalledBefore = new Date(now.getTime() - STALLED_AFTER_DAYS * DAY_MS);
+    const [summary] = await linkCol.aggregate([
+        {$project: {
+            createdAt: 1,
+            total: {$size: {$ifNull: ["$participants", []]}},
+            drawn: {$size: {$filter: {input: {$ifNull: ["$participants", []]}, cond: "$$this.hasDrawn"}}},
+        }},
+        {$group: {
+            _id: null,
+            exchanges: {$sum: 1},
+            total: {$sum: "$total"},
+            drawn: {$sum: "$drawn"},
+            fullyDrawn: {$sum: {$cond: [{$eq: ["$drawn", "$total"]}, 1, 0]}},
+            stalled: {$sum: {$cond: [{$and: [{$lt: ["$drawn", "$total"]}, {$lt: ["$createdAt", stalledBefore]}]}, 1, 0]}},
+        }},
+    ]).toArray();
+    return {
+        linkDraws: {drawn: summary?.drawn ?? 0, total: summary?.total ?? 0},
+        linkExchanges: {total: summary?.exchanges ?? 0, fullyDrawn: summary?.fullyDrawn ?? 0, stalled: summary?.stalled ?? 0},
+    };
+}
+
+const MONTH_LOOKBACK_DAYS = 32;
+
+async function thisMonthExchanges(cols, now, tz) {
+    const since = new Date(now.getTime() - MONTH_LOOKBACK_DAYS * DAY_MS);
+    const monthPrefix = dateKey(now, tz).slice(0, 7);
+    const projection = {createdAt: 1, organizer: 1, groupSize: {$size: {$ifNull: ["$participants", []]}}};
+    const docs = (await Promise.all(cols.map(col =>
+        col.find({createdAt: {$gte: since, $lte: now}}, {projection}).toArray()))).flat();
+    return docs.filter(d => dateKey(d.createdAt, tz).startsWith(monthPrefix));
+}
+
+function participantStats(exchanges) {
+    const total = exchanges.reduce((sum, e) => sum + e.groupSize, 0);
+    const avgGroupSize = exchanges.length ? Math.round((total / exchanges.length) * 10) / 10 : 0;
+    return {total, avgGroupSize};
+}
+
+async function organizerStats(cols, exchanges) {
+    const organizerIds = [...new Map(exchanges.filter(e => e.organizer).map(e => [e.organizer.toString(), e.organizer])).values()];
+    const allTime = organizerIds.length === 0 ? [] : (await Promise.all(cols.map(col => col.aggregate([
+        {$match: {organizer: {$in: organizerIds}}},
+        {$group: {_id: "$organizer", count: {$sum: 1}}},
+    ]).toArray()))).flat();
+    const totals = new Map();
+    for (const {_id, count} of allTime) totals.set(_id.toString(), (totals.get(_id.toString()) ?? 0) + count);
+
+    const withAccount = exchanges.filter(e => e.organizer).length;
+    return {
+        withAccount,
+        anonymous: exchanges.length - withAccount,
+        repeat: [...totals.values()].filter(count => count >= 2).length,
+    };
+}
+
+export async function engagementStats({now, tz}) {
+    const [usersCol, exchangesCol, linkCol] = await Promise.all([getUsersCollection(), getExchangesCollection(), getLinkExchangesCollection()]);
+    const [totalUsers, wishlistUsers, links, monthExchanges] = await Promise.all([
+        usersCol.countDocuments({}),
+        usersCol.countDocuments({$or: [{"wishlists.0": {$exists: true}}, {"wishItems.0": {$exists: true}}]}),
+        linkDrawStats(linkCol, now),
+        thisMonthExchanges([exchangesCol, linkCol], now, tz),
+    ]);
+    return {
+        totalUsers,
+        wishlistUsers,
+        ...links,
+        participants: participantStats(monthExchanges),
+        organizers: await organizerStats([exchangesCol, linkCol], monthExchanges),
+    };
+}
