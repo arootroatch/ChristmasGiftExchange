@@ -1,4 +1,4 @@
-import {getLogsCollection} from "./db.mjs";
+import {getExchangesCollection, getLinkExchangesCollection, getLogsCollection, getUsersCollection} from "./db.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -64,4 +64,48 @@ export async function healthStats({now, tz}) {
 
     const status = last24h.errors > 0 || isWarningSpike(last24h.warnings, logs) ? "attention" : "ok";
     return {status, last24h, byType24h, daily};
+}
+
+const USAGE_DAYS = 60;
+const USAGE_WINDOW_DAYS = USAGE_DAYS + 2;
+
+async function countByDay(col, dateExpr, tz, since, groupExtra = {}) {
+    return col.aggregate([
+        {$addFields: {_statsDate: dateExpr}},
+        {$match: {_statsDate: {$gte: since}}},
+        {$group: {_id: {date: {$dateToString: {format: "%Y-%m-%d", date: "$_statsDate", timezone: tz}}, ...groupExtra}, count: {$sum: 1}}},
+    ]).toArray();
+}
+
+export async function usageStats({now, tz}) {
+    const since = new Date(now.getTime() - USAGE_WINDOW_DAYS * DAY_MS);
+    const [exchangesCol, linkCol, usersCol] = await Promise.all([getExchangesCollection(), getLinkExchangesCollection(), getUsersCollection()]);
+    const [exchanges, links, users] = await Promise.all([
+        countByDay(exchangesCol, "$createdAt", tz, since, {secretSanta: {$eq: ["$isSecretSanta", true]}}),
+        countByDay(linkCol, "$createdAt", tz, since),
+        countByDay(usersCol, {$toDate: "$_id"}, tz, since),
+    ]);
+
+    const counts = new Map();
+    const add = (date, field, n) => {
+        if (!counts.has(date)) counts.set(date, {exchange: 0, secretSanta: 0, linkMode: 0, newUsers: 0});
+        counts.get(date)[field] += n;
+    };
+    for (const {_id, count} of exchanges) add(_id.date, _id.secretSanta ? "secretSanta" : "exchange", count);
+    for (const {_id, count} of links) add(_id.date, "linkMode", count);
+    for (const {_id, count} of users) add(_id.date, "newUsers", count);
+
+    const todayKey = dateKey(now, tz);
+    const monthPrefix = todayKey.slice(0, 7);
+    const zeros = () => ({exchange: 0, secretSanta: 0, linkMode: 0, newUsers: 0});
+    const thisMonth = zeros();
+    for (const [date, c] of counts) {
+        if (!date.startsWith(monthPrefix)) continue;
+        for (const field of Object.keys(thisMonth)) thisMonth[field] += c[field];
+    }
+    const daily = dayKeys(now, tz, USAGE_DAYS).map(date => {
+        const {exchange, secretSanta, linkMode} = counts.get(date) ?? zeros();
+        return {date, exchange, secretSanta, linkMode};
+    });
+    return {today: {...zeros(), ...counts.get(todayKey)}, thisMonth, daily};
 }

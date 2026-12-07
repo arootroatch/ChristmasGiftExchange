@@ -1,6 +1,8 @@
 import {describe, it, expect, beforeAll, afterAll, afterEach} from "vitest";
+import {ObjectId} from "mongodb";
 import {setupMongo, teardownMongo, cleanCollections} from "../shared/mongoSetup.js";
-import {classifyLog, dateKey, dayKeys, healthStats} from "../../netlify/shared/adminStats.mjs";
+import {makeExchange, makeLinkExchange, makeUser, seedExchange, seedLinkExchange, seedUsers} from "../shared/testData.js";
+import {classifyLog, dateKey, dayKeys, healthStats, usageStats} from "../../netlify/shared/adminStats.mjs";
 
 const NOW = new Date("2026-12-06T18:00:00Z");
 const hoursAgo = (h) => new Date(NOW.getTime() - h * 60 * 60 * 1000);
@@ -22,6 +24,7 @@ describe("adminStats", () => {
         await teardownMongo(mongo);
     });
 
+    const userCreatedAt = (date) => makeUser({_id: ObjectId.createFromTime(Math.floor(date.getTime() / 1000)), email: `${new ObjectId()}@x.com`});
     const warnings = (count, at) => Array.from({length: count}, () => ({level: "warn", message: "Rate limit exceeded", timestamp: at}));
     const seedLogs = (...logs) => db.collection("logs").insertMany(logs.map(l => ({endpoint: null, ip: null, metadata: {}, ...l})));
     describe("dayKeys", () => {
@@ -109,6 +112,66 @@ describe("adminStats", () => {
             const baseline = Array.from({length: 29}, (_, i) => warnings(2, hoursAgo(30 + i * 24))).flat();
             await seedLogs(...warnings(6, hoursAgo(1)), ...baseline);
             expect((await healthStats({now: NOW, tz: "UTC"})).status).toBe("ok");
+        });
+    });
+
+    describe("usageStats", () => {
+        const zeros = {exchange: 0, secretSanta: 0, linkMode: 0, newUsers: 0};
+
+        it("returns zeros and a 60-day series for an empty database", async () => {
+            const usage = await usageStats({now: NOW, tz: "UTC"});
+            expect(usage.today).toEqual(zeros);
+            expect(usage.thisMonth).toEqual(zeros);
+            expect(usage.daily).toHaveLength(60);
+            expect(usage.daily.at(-1)).toEqual({date: "2026-12-06", exchange: 0, secretSanta: 0, linkMode: 0});
+        });
+
+        it("counts today's exchanges by mode and new participants", async () => {
+            await seedExchange(db, makeExchange({createdAt: hoursAgo(1)}));
+            await seedExchange(db, makeExchange({createdAt: hoursAgo(2), isSecretSanta: true}));
+            await seedExchange(db, makeExchange({createdAt: hoursAgo(3), isSecretSanta: true}));
+            await seedLinkExchange(db, makeLinkExchange({createdAt: hoursAgo(4)}));
+            await seedUsers(db, userCreatedAt(hoursAgo(1)), userCreatedAt(hoursAgo(2)), userCreatedAt(hoursAgo(3)));
+            const usage = await usageStats({now: NOW, tz: "UTC"});
+            expect(usage.today).toEqual({exchange: 1, secretSanta: 2, linkMode: 1, newUsers: 3});
+            expect(usage.daily.at(-1)).toEqual({date: "2026-12-06", exchange: 1, secretSanta: 2, linkMode: 1});
+        });
+
+        it("counts an exchange missing isSecretSanta as a regular exchange", async () => {
+            const legacy = makeExchange({createdAt: hoursAgo(1)});
+            delete legacy.isSecretSanta;
+            await seedExchange(db, legacy);
+            const usage = await usageStats({now: NOW, tz: "UTC"});
+            expect(usage.today).toMatchObject({exchange: 1, secretSanta: 0});
+        });
+
+        it("assigns days in the requested timezone", async () => {
+            const now = new Date("2026-12-07T03:00Z");
+            await seedExchange(db, makeExchange({createdAt: new Date("2026-12-07T02:00Z")}));
+            await seedExchange(db, makeExchange({createdAt: new Date("2026-12-06T23:00Z")}));
+
+            const chicago = await usageStats({now, tz: "America/Chicago"});
+            expect(chicago.daily.at(-1)).toMatchObject({date: "2026-12-06", exchange: 2});
+
+            const utc = await usageStats({now, tz: "UTC"});
+            expect(utc.daily.at(-1)).toMatchObject({date: "2026-12-07", exchange: 1});
+            expect(utc.today.exchange).toBe(1);
+            expect(utc.thisMonth.exchange).toBe(2);
+        });
+
+        it("starts this month fresh on the 1st", async () => {
+            const now = new Date("2026-12-01T12:00Z");
+            await seedExchange(db, makeExchange({createdAt: new Date("2026-11-30T12:00Z")}));
+            const usage = await usageStats({now, tz: "UTC"});
+            expect(usage.thisMonth.exchange).toBe(0);
+            expect(usage.daily.find(d => d.date === "2026-11-30").exchange).toBe(1);
+        });
+
+        it("derives new participants from the _id timestamp", async () => {
+            await seedUsers(db, userCreatedAt(daysAgo(2)), userCreatedAt(daysAgo(40)));
+            const usage = await usageStats({now: NOW, tz: "UTC"});
+            expect(usage.thisMonth.newUsers).toBe(1);
+            expect(usage.today.newUsers).toBe(0);
         });
     });
 });
