@@ -110,13 +110,14 @@ describe('dashboardSection', () => {
     expect(logsLink('#dashboard-warnings-link')).toEqual({path: '/admin/logs', level: 'warn', from: DAY_BEFORE_GENERATED});
   });
 
-  it('links each health chart bar to that day\'s logs in local time', async () => {
+  it('links each health chart bar to that day\'s error logs in local time', async () => {
     await renderWith(stats());
     const links = container().querySelectorAll('#dashboard-health svg a');
     expect(links).toHaveLength(30);
     const lastDay = new URL(links[29].getAttribute('href'), 'http://x');
     expect(lastDay.pathname).toBe('/admin/logs');
     expect(Object.fromEntries(lastDay.searchParams)).toEqual({
+      level: 'error',
       from: new Date('2026-11-06T00:00').toISOString(),
       to: new Date('2026-11-07T00:00').toISOString(),
     });

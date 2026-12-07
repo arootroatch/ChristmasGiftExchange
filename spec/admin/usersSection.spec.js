@@ -45,6 +45,14 @@ describe('usersSection', () => {
     expect(row.textContent).toContain('5 · 7 · 9');
   });
 
+  it('labels count cells so the stacked mobile layout can show them', async () => {
+    stubFetch([user()]);
+    render(container());
+    await vi.waitFor(() => expect(container().querySelector('tbody tr')).not.toBeNull());
+    const labels = [...container().querySelectorAll('tbody td[data-label]')].map(td => td.dataset.label);
+    expect(labels).toEqual(['Organized', 'Participant', 'Total']);
+  });
+
   it('searches with the typed query', async () => {
     stubFetch([]);
     render(container());

@@ -59,7 +59,7 @@ function dayLogsHref({date}) {
     const start = new Date(`${date}T00:00`);
     const end = new Date(start);
     end.setDate(start.getDate() + 1);
-    return `/admin/logs?${new URLSearchParams({from: start.toISOString(), to: end.toISOString()})}`;
+    return `/admin/logs?${new URLSearchParams({level: 'error', from: start.toISOString(), to: end.toISOString()})}`;
 }
 
 function healthPanel({status, last24h, byType24h, daily}, generatedAt) {

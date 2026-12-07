@@ -17,27 +17,28 @@ function usersLayout() {
         </div>`;
 }
 
-function countsCell({exchange, secretSanta, linkMode}) {
-    return `<td title="Exchange · Secret Santa · Link">${exchange} · ${secretSanta} · ${linkMode}</td>`;
+function countsCell(label, {exchange, secretSanta, linkMode}) {
+    return `<td class="col-counts" data-label="${label}" title="Exchange · Secret Santa · Link">${exchange} · ${secretSanta} · ${linkMode}</td>`;
 }
 
 function userRow(user) {
     return `
         <tr>
-            <td>${escape(user.name)}</td>
-            <td>${escape(user.email)}</td>
-            ${countsCell(user.organized)}
-            ${countsCell(user.participant)}
-            ${countsCell(user.total)}
-            <td><button class="admin-btn admin-btn-inline" data-user-id="${escape(user._id)}" ${user.isAdmin ? 'disabled' : ''}>View as</button></td>
+            <td class="col-name">${escape(user.name)}</td>
+            <td class="col-email">${escape(user.email)}</td>
+            ${countsCell('Organized', user.organized)}
+            ${countsCell('Participant', user.participant)}
+            ${countsCell('Total', user.total)}
+            <td class="col-action"><button class="admin-btn admin-btn-inline" data-user-id="${escape(user._id)}" ${user.isAdmin ? 'disabled' : ''}>View as</button></td>
         </tr>`;
 }
 
 function usersTable(users) {
     if (users.length === 0) return '<div class="admin-empty">No users found.</div>';
     return `
+        <p class="admin-users-legend">Counts are Exchange · Secret Santa · Link</p>
         <div class="admin-table-wrap">
-            <table class="admin-table">
+            <table class="admin-table admin-users-table">
                 <thead>
                     <tr>
                         <th>Name</th>

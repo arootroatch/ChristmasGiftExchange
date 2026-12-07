@@ -683,8 +683,293 @@ body:has(.admin-page) {
   white-space: nowrap;
 }
 
+/* ── Users table ────────────────────────────────────────────── */
+
+.admin-users-legend {
+  display: none;
+}
+
+/* ── Mobile ─────────────────────────────────────────────────── */
+
 @media (max-width: 768px) {
+  /* Installed home-screen app draws under the iOS status bar */
+  #container.admin-page {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .admin-page .hamburger-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--burgundy-deep);
+  }
+
+  .admin-header {
+    gap: 10px;
+    padding: 14px 16px 12px;
+  }
+
+  .admin-header h1 {
+    font-size: 1.2rem;
+  }
+
+  .admin-main {
+    padding: 16px 12px 40px;
+  }
+
+  .admin-gate {
+    padding: 16px;
+  }
+
+  .admin-gate-card {
+    padding: 28px 20px;
+  }
+
+  /* Dashboard */
   .dashboard-grid {
     grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .dashboard-panel {
+    padding: 16px 14px;
+  }
+
+  .dashboard-headline {
+    flex-wrap: wrap;
+    gap: 6px 20px;
+  }
+
+  .dashboard-detail {
+    line-height: 1.7;
+  }
+
+  .dashboard-legend {
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+
+  .dashboard-table {
+    font-size: 0.85rem;
+  }
+
+  .dashboard-table th,
+  .dashboard-table td {
+    padding: 6px 4px;
+  }
+
+  .dashboard-table thead th {
+    font-size: 0.72rem;
+  }
+
+  .dashboard-table th:first-child {
+    width: 30%;
+  }
+
+  .dashboard-stat {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+
+  #dashboard-trend .dashboard-chart svg {
+    height: 120px;
+  }
+
+  .dashboard-tooltip {
+    white-space: normal;
+    max-width: 70vw;
+  }
+
+  /* Filters: full-width controls, two per row where they fit */
+  .admin-filters {
+    padding: 12px;
+  }
+
+  .admin-filter-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-filter-group,
+  .admin-filter-grow {
+    min-width: 0;
+  }
+
+  .admin-filter-grow,
+  .admin-filter-action {
+    grid-column: 1 / -1;
+  }
+
+  .admin-filter-action {
+    margin-left: 0;
+  }
+
+  .admin-filter-action > span[aria-hidden] {
+    display: none;
+  }
+
+  .admin-filter-action .admin-btn {
+    width: 100%;
+  }
+
+  .admin-filters select,
+  .admin-filters input[type="datetime-local"],
+  .admin-filters input[type="text"] {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    font-size: 16px; /* keeps iOS from zooming on focus */
+  }
+
+  #filters-container,
+  #log-level-container {
+    flex: 1 1 100%;
+  }
+
+  .admin-log-level .admin-filter-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin-log-level .admin-filter-action {
+    grid-column: auto;
+  }
+
+  .admin-users-search {
+    flex: 1 1 100%;
+    max-width: none;
+    font-size: 16px;
+  }
+
+  /* Tables become stacked cards */
+  .admin-table-wrap {
+    overflow: visible;
+    border: none;
+  }
+
+  .admin-table,
+  .admin-table tbody {
+    display: block;
+  }
+
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table tbody tr {
+    display: grid;
+    gap: 4px 10px;
+    margin-bottom: 10px;
+    padding: 12px;
+    background: var(--frost);
+    border: 1px solid var(--frost-border);
+    border-radius: var(--radius-md);
+  }
+
+  .admin-table td,
+  .admin-table tbody tr:hover td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Logs: time + level + toggle on top, message, then endpoint · ip */
+  .admin-table tr.log-row {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "time level expand"
+      "message message message"
+      "endpoint endpoint endpoint"
+      "ip ip ip";
+  }
+
+  .admin-table tr.log-row:has(+ .log-meta-row:not([hidden])) {
+    margin-bottom: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .admin-table .col-time { grid-area: time; width: auto; align-self: center; }
+  .admin-table .col-level { grid-area: level; width: auto; align-self: center; }
+  .admin-table .col-expand { grid-area: expand; width: auto; text-align: right; }
+  .admin-table .col-message { grid-area: message; width: auto; margin-top: 4px; }
+  .admin-table .col-endpoint { grid-area: endpoint; width: auto; font-size: 0.75rem; }
+  .admin-table .col-ip { grid-area: ip; width: auto; font-size: 0.75rem; }
+
+  .admin-table .col-expand:empty {
+    display: none;
+  }
+
+  .meta-toggle {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+
+  .admin-table tr.log-meta-row {
+    display: block;
+    margin-top: -1px;
+    padding: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    overflow: hidden;
+  }
+
+  .admin-table tr.log-meta-row[hidden] {
+    display: none;
+  }
+
+  /* Users: name/email, labelled counts, full-width action */
+  .admin-users-legend {
+    display: block;
+    margin: 0 0 10px;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+  }
+
+  .admin-users-table tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .admin-users-table .col-name,
+  .admin-users-table .col-email,
+  .admin-users-table .col-action {
+    grid-column: 1 / -1;
+  }
+
+  .admin-users-table .col-name {
+    font-weight: 700;
+  }
+
+  .admin-users-table .col-email {
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+
+  .admin-users-table .col-counts {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .admin-users-table .col-counts::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-secondary);
+  }
+
+  .admin-users-table .col-action {
+    margin-top: 8px;
+  }
+
+  .admin-users-table .col-action .admin-btn {
+    width: 100%;
+  }
+
+  .admin-pagination {
+    justify-content: space-between;
   }
 }
