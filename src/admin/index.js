@@ -2,6 +2,7 @@
 import '../../assets/styles/main.css';
 import * as snackbar from '../Snackbar.js';
 import {loadSession} from '../session.js';
+import * as dashboardSection from './dashboardSection.js';
 import * as logsSection from './logsSection.js';
 import * as usersSection from './usersSection.js';
 import * as viewAsBanner from '../ViewAsBanner.js';
@@ -9,12 +10,12 @@ import * as announcementBanner from '../AnnouncementBanner.js';
 import {sectionFromPath, sidebarNavItemsTemplate, sectionContainersTemplate, initSidebarNav} from '../sidebarNav.js';
 import {selectElement, addEventListener} from '../utils.js';
 
-const SECTIONS = ['logs', 'users'];
-const LABELS = {logs: 'Logs', users: 'Users'};
-const RENDERERS = {logs: logsSection.render, users: usersSection.render};
+const SECTIONS = ['dashboard', 'logs', 'users'];
+const LABELS = {dashboard: 'Dashboard', logs: 'Logs', users: 'Users'};
+const RENDERERS = {dashboard: dashboardSection.render, logs: logsSection.render, users: usersSection.render};
 
 function adminLayout() {
-    const active = sectionFromPath(SECTIONS, 'logs');
+    const active = sectionFromPath(SECTIONS, 'dashboard');
     return `
         <div class="hamburger-bar">
             <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle menu">&#9776;</button>
@@ -42,7 +43,7 @@ function initDashboard() {
     initSidebarNav({
         sections: SECTIONS,
         basePath: '/admin',
-        fallback: 'logs',
+        fallback: 'dashboard',
         onShow: (sectionId) => {
             if (rendered.has(sectionId)) return;
             rendered.add(sectionId);

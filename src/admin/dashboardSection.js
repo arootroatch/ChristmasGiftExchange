@@ -12,7 +12,7 @@ function dashboardLayout() {
         <header class="admin-header">
             <h1>Dashboard</h1>
             <span class="admin-header-badge">Admin</span>
-            <button id="dashboard-refresh" class="admin-btn dashboard-refresh">Refresh</button>
+            <button id="dashboard-refresh" class="admin-btn admin-btn-inline dashboard-refresh">Refresh</button>
         </header>
         <div class="admin-main">
             <div id="dashboard-content" class="admin-empty">Loading…</div>

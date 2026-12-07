@@ -29,6 +29,7 @@ function stubFetch({session = {name: 'Admin', email: 'a@test.com'}} = {}) {
     if (url.includes('api-user-get')) return Promise.resolve(json(session));
     if (url.includes('api-admin-logs-get')) return Promise.resolve(json({logs: [], distinctEndpoints: [], page: 1, totalPages: 1, total: 0}));
     if (url.includes('api-admin-users-get')) return Promise.resolve(json({users: []}));
+    if (url.includes('api-admin-stats-get')) return Promise.resolve(json({error: 'not stubbed'}, false, 500));
     return Promise.resolve(json({logLevel: 'warn'}));
   });
 }
@@ -44,16 +45,24 @@ async function loadMain(url) {
 describe('Admin portal', () => {
   beforeEach(() => stubFetch());
 
-  it('renders Logs and Users nav items after login', async () => {
+  it('renders Dashboard, Logs and Users nav items after login', async () => {
     await loadMain();
     const items = [...document.querySelectorAll('.nav-item')].map(i => i.textContent);
-    expect(items).toEqual(['Logs', 'Users']);
+    expect(items).toEqual(['Dashboard', 'Logs', 'Users']);
   });
 
-  it('shows the logs section by default at /admin', async () => {
+  it('shows the dashboard section by default at /admin', async () => {
     await loadMain('http://localhost/admin');
-    expect(document.querySelector('#section-logs').hidden).toBe(false);
+    expect(document.querySelector('#section-dashboard').hidden).toBe(false);
+    expect(document.querySelector('#section-logs').hidden).toBe(true);
     expect(document.querySelector('#section-users').hidden).toBe(true);
+    expect(document.querySelector('#dashboard-refresh')).not.toBeNull();
+  });
+
+  it('shows the logs section at /admin/logs', async () => {
+    await loadMain('http://localhost/admin/logs');
+    expect(document.querySelector('#section-logs').hidden).toBe(false);
+    expect(document.querySelector('#section-dashboard').hidden).toBe(true);
     expect(document.querySelector('#log-level-container')).not.toBeNull();
   });
 
@@ -88,6 +97,7 @@ describe('Admin portal', () => {
       if (url.includes('api-admin-verify-post')) { loggedIn = true; return Promise.resolve(json({success: true})); }
       if (url.includes('api-admin-logs-get')) return Promise.resolve(json({logs: [], distinctEndpoints: [], page: 1, totalPages: 1, total: 0}));
       if (url.includes('api-admin-users-get')) return Promise.resolve(json({users: []}));
+    if (url.includes('api-admin-stats-get')) return Promise.resolve(json({error: 'not stubbed'}, false, 500));
       return Promise.resolve(json({logLevel: 'warn'}));
     });
     await loadMain();
