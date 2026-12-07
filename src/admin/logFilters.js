@@ -4,7 +4,23 @@ import {addEventListener, selectElement} from '../utils.js';
 let currentPage = 1;
 let onSearchFn;
 
-export function renderFilters(container, onSearch) {
+function toLocalInput(iso) {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function applyInitialValues({level = '', type = '', message = '', from = '', to = ''}) {
+    selectElement('#filter-level').value = level;
+    selectElement('#filter-type').value = type;
+    selectElement('#filter-message').value = message;
+    selectElement('#filter-from').value = toLocalInput(from);
+    selectElement('#filter-to').value = toLocalInput(to);
+}
+
+export function renderFilters(container, onSearch, initial = {}) {
     onSearchFn = onSearch;
     container.innerHTML = `
         <div class="admin-filters">
@@ -17,6 +33,18 @@ export function renderFilters(container, onSearch) {
                         <option value="warn">Warn</option>
                         <option value="error">Error</option>
                         <option value="debug">Debug</option>
+                    </select>
+                </div>
+                <div class="admin-filter-group">
+                    <label for="filter-type">Type</label>
+                    <select id="filter-type">
+                        <option value="">All types</option>
+                        <option value="unhandled">Unhandled</option>
+                        <option value="emailFailed">Email fails</option>
+                        <option value="rateLimit">Rate limits</option>
+                        <option value="authFailed">Auth</option>
+                        <option value="originRejected">Origin</option>
+                        <option value="other">Other</option>
                     </select>
                 </div>
                 <div class="admin-filter-group">
@@ -43,18 +71,15 @@ export function renderFilters(container, onSearch) {
                 </div>
             </div>
         </div>`;
-    addEventListener('#filter-level', 'change', () => {
+    applyInitialValues(initial);
+    const search = () => {
         currentPage = 1;
         onSearchFn();
-    });
-    addEventListener('#filter-endpoint', 'change', () => {
-        currentPage = 1;
-        onSearchFn();
-    });
-    addEventListener('#filter-search', 'click', () => {
-        currentPage = 1;
-        onSearchFn();
-    });
+    };
+    addEventListener('#filter-level', 'change', search);
+    addEventListener('#filter-type', 'change', search);
+    addEventListener('#filter-endpoint', 'change', search);
+    addEventListener('#filter-search', 'click', search);
 }
 
 export function populateEndpoints(endpoints) {
@@ -72,6 +97,7 @@ export function getFilterValues() {
     const toRaw = selectElement('#filter-to')?.value;
     return {
         level: selectElement('#filter-level')?.value || '',
+        type: selectElement('#filter-type')?.value || '',
         endpoint: selectElement('#filter-endpoint')?.value || '',
         message: selectElement('#filter-message')?.value || '',
         from: fromRaw ? new Date(fromRaw).toISOString() : '',

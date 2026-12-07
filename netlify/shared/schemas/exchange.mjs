@@ -30,4 +30,6 @@ export const indexes = [
     {key: {exchangeId: 1}, options: {unique: true}},
     {key: {participants: 1}},
     {key: {"assignments.recipientId": 1}},
+    {key: {createdAt: 1}},
+    {key: {organizer: 1}},
 ];

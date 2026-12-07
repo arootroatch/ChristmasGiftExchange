@@ -588,6 +588,101 @@ body:has(.admin-page) {
 .legend-secretSanta::before { background: #c45b5c; }
 .legend-linkMode::before { background: #7cc56a; }
 
+.dashboard-headline a,
+.dashboard-detail a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px dotted currentColor;
+}
+
+.dashboard-headline a:hover,
+.dashboard-detail a:hover {
+  color: #fff;
+}
+
+.dashboard-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-table th,
+.dashboard-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: right;
+}
+
+.dashboard-table thead th {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.dashboard-table th:first-child {
+  width: 32%;
+}
+
+.dashboard-table tbody th {
+  color: var(--text-secondary);
+  font-weight: 400;
+  text-align: left;
+}
+
+.dashboard-table td {
+  font-weight: 700;
+}
+
+.dashboard-table tr:last-child th,
+.dashboard-table tr:last-child td {
+  border-bottom: none;
+}
+
+.chart-plot {
+  position: relative;
+  padding-left: 32px;
+  border-left: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.chart-y-max {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.chart-x-axis {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0 0 32px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.bar-hit {
+  fill: transparent;
+}
+
+.chart g:hover .bar-hit {
+  fill: rgba(255, 255, 255, 0.08);
+}
+
+.dashboard-tooltip {
+  position: fixed;
+  z-index: 1000;
+  padding: 6px 10px;
+  background: rgba(10, 20, 30, 0.95);
+  border: 1px solid var(--frost-border);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.85rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 @media (max-width: 768px) {
   .dashboard-grid {
     grid-template-columns: 1fr;

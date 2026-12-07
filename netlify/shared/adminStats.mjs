@@ -1,3 +1,4 @@
+import {ObjectId} from "mongodb";
 import {getExchangesCollection, getLinkExchangesCollection, getLogsCollection, getUsersCollection} from "./db.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -32,6 +33,13 @@ const LOG_TYPES = {
 
 export function classifyLog(message) {
     return LOG_TYPES[message] ?? "other";
+}
+
+export function messageFilterForType(type) {
+    const messages = Object.keys(LOG_TYPES);
+    if (type === "other") return {$nin: messages};
+    const ofType = messages.filter(m => LOG_TYPES[m] === type);
+    return ofType.length ? {$in: ofType} : null;
 }
 
 const HEALTH_DAYS = 30;
@@ -72,23 +80,36 @@ export async function healthStats({now, tz}) {
 }
 
 const USAGE_DAYS = 60;
-const USAGE_WINDOW_DAYS = USAGE_DAYS + 2;
+const USAGE_WINDOW_DAYS = 367;
 
-async function countByDay(col, dateExpr, tz, since, groupExtra = {}) {
+async function countByDay(col, {match, date}, tz, groupExtra = {}) {
     return col.aggregate([
-        {$addFields: {_statsDate: dateExpr}},
-        {$match: {_statsDate: {$gte: since}}},
-        {$group: {_id: {date: {$dateToString: {format: "%Y-%m-%d", date: "$_statsDate", timezone: tz}}, ...groupExtra}, count: {$sum: 1}}},
+        {$match: match},
+        {$group: {_id: {date: {$dateToString: {format: "%Y-%m-%d", date, timezone: tz}}, ...groupExtra}, count: {$sum: 1}}},
     ]).toArray();
+}
+
+const createdSince = (since) => ({match: {createdAt: {$gte: since}}, date: "$createdAt"});
+const idCreatedSince = (since) => ({match: {_id: {$gte: ObjectId.createFromTime(Math.floor(since.getTime() / 1000))}}, date: {$toDate: "$_id"}});
+
+async function allTimeTotals(exchangesCol, linkCol, usersCol) {
+    const [byMode, linkMode, newUsers] = await Promise.all([
+        exchangesCol.aggregate([{$group: {_id: {$eq: ["$isSecretSanta", true]}, count: {$sum: 1}}}]).toArray(),
+        linkCol.estimatedDocumentCount(),
+        usersCol.estimatedDocumentCount(),
+    ]);
+    const countFor = (secretSanta) => byMode.find(m => m._id === secretSanta)?.count ?? 0;
+    return {exchange: countFor(false), secretSanta: countFor(true), linkMode, newUsers};
 }
 
 export async function usageStats({now, tz}) {
     const since = new Date(now.getTime() - USAGE_WINDOW_DAYS * DAY_MS);
     const [exchangesCol, linkCol, usersCol] = await Promise.all([getExchangesCollection(), getLinkExchangesCollection(), getUsersCollection()]);
-    const [exchanges, links, users] = await Promise.all([
-        countByDay(exchangesCol, "$createdAt", tz, since, {secretSanta: {$eq: ["$isSecretSanta", true]}}),
-        countByDay(linkCol, "$createdAt", tz, since),
-        countByDay(usersCol, {$toDate: "$_id"}, tz, since),
+    const [exchanges, links, users, allTime] = await Promise.all([
+        countByDay(exchangesCol, createdSince(since), tz, {secretSanta: {$eq: ["$isSecretSanta", true]}}),
+        countByDay(linkCol, createdSince(since), tz),
+        countByDay(usersCol, idCreatedSince(since), tz),
+        allTimeTotals(exchangesCol, linkCol, usersCol),
     ]);
 
     const counts = new Map();
@@ -101,18 +122,26 @@ export async function usageStats({now, tz}) {
     for (const {_id, count} of users) add(_id.date, "newUsers", count);
 
     const todayKey = dateKey(now, tz);
-    const monthPrefix = todayKey.slice(0, 7);
     const zeros = () => ({exchange: 0, secretSanta: 0, linkMode: 0, newUsers: 0});
-    const thisMonth = zeros();
-    for (const [date, c] of counts) {
-        if (!date.startsWith(monthPrefix)) continue;
-        for (const field of Object.keys(thisMonth)) thisMonth[field] += c[field];
-    }
+    const sumWithPrefix = (prefix) => {
+        const total = zeros();
+        for (const [date, c] of counts) {
+            if (!date.startsWith(prefix)) continue;
+            for (const field of Object.keys(total)) total[field] += c[field];
+        }
+        return total;
+    };
     const daily = dayKeys(now, tz, USAGE_DAYS).map(date => {
         const {exchange, secretSanta, linkMode} = counts.get(date) ?? zeros();
         return {date, exchange, secretSanta, linkMode};
     });
-    return {today: {...zeros(), ...counts.get(todayKey)}, thisMonth, daily};
+    return {
+        today: {...zeros(), ...counts.get(todayKey)},
+        thisMonth: sumWithPrefix(todayKey.slice(0, 7)),
+        ytd: sumWithPrefix(todayKey.slice(0, 4)),
+        allTime,
+        daily,
+    };
 }
 
 const STALLED_AFTER_DAYS = 7;

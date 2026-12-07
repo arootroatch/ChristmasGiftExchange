@@ -180,6 +180,28 @@ describe("adminStats", () => {
             expect(usage.thisMonth.newUsers).toBe(1);
             expect(usage.today.newUsers).toBe(0);
         });
+
+        it("counts year to date from Jan 1 in the requested timezone", async () => {
+            await seedExchange(db, makeExchange({createdAt: new Date("2026-02-10T12:00Z"), isSecretSanta: true}));
+            await seedExchange(db, makeExchange({createdAt: new Date("2026-01-01T03:00Z")}));
+            await seedExchange(db, makeExchange({createdAt: new Date("2025-12-20T12:00Z")}));
+            await seedLinkExchange(db, makeLinkExchange({createdAt: new Date("2026-03-01T12:00Z")}));
+            await seedUsers(db, userCreatedAt(new Date("2026-04-01T12:00Z")), userCreatedAt(new Date("2025-06-01T12:00Z")));
+            const usage = await usageStats({now: NOW, tz: "America/Chicago"});
+            expect(usage.ytd).toEqual({exchange: 0, secretSanta: 1, linkMode: 1, newUsers: 1});
+        });
+
+        it("counts all-time totals regardless of age", async () => {
+            const legacy = makeExchange({createdAt: new Date("2020-12-01T12:00Z")});
+            delete legacy.isSecretSanta;
+            await seedExchange(db, legacy);
+            await seedExchange(db, makeExchange({createdAt: hoursAgo(1), isSecretSanta: true}));
+            await seedExchange(db, makeExchange({createdAt: new Date("2021-12-01T12:00Z"), isSecretSanta: true}));
+            await seedLinkExchange(db, makeLinkExchange({createdAt: new Date("2019-12-01T12:00Z")}));
+            await seedUsers(db, userCreatedAt(new Date("2018-01-01T12:00Z")), userCreatedAt(hoursAgo(1)));
+            const usage = await usageStats({now: NOW, tz: "UTC"});
+            expect(usage.allTime).toEqual({exchange: 1, secretSanta: 2, linkMode: 1, newUsers: 2});
+        });
     });
 
     describe("engagementStats", () => {

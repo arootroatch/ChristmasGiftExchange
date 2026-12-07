@@ -20,13 +20,11 @@ function logsLayout() {
 }
 
 async function loadLogs() {
-    const {level, endpoint, message, from, to, page} = getFilterValues();
+    const {page, ...filters} = getFilterValues();
     const params = new URLSearchParams();
-    if (level) params.set('level', level);
-    if (endpoint) params.set('endpoint', endpoint);
-    if (message) params.set('message', message);
-    if (from) params.set('from', from);
-    if (to) params.set('to', to);
+    for (const [key, value] of Object.entries(filters)) {
+        if (value) params.set(key, value);
+    }
     params.set('page', String(page));
 
     const res = await fetch(`/.netlify/functions/api-admin-logs-get?${params}`);
@@ -46,6 +44,6 @@ async function loadLogs() {
 export function render(container) {
     container.innerHTML = logsLayout();
     renderLogLevelControl(selectElement('#log-level-container'));
-    renderFilters(selectElement('#filters-container'), loadLogs);
+    renderFilters(selectElement('#filters-container'), loadLogs, Object.fromEntries(new URLSearchParams(window.location.search)));
     loadLogs();
 }

@@ -53,4 +53,25 @@ describe('logFilters', () => {
         document.getElementById('filter-message').value = 'Exchange created';
         expect(getFilterValues().message).toBe('Exchange created');
     });
+
+    it('getFilterValues reads the log type select', () => {
+        renderFilters(document.getElementById('filters-container'), vi.fn());
+        const select = document.getElementById('filter-type');
+        expect(Array.from(select.options).map(o => o.value)).toEqual(['', 'unhandled', 'emailFailed', 'rateLimit', 'authFailed', 'originRejected', 'other']);
+        select.value = 'rateLimit';
+        expect(getFilterValues().type).toBe('rateLimit');
+    });
+
+    it('prefills filters from initial values', () => {
+        const initial = {level: 'error', type: 'authFailed', message: 'login', from: '2026-12-05T06:00:00.000Z', to: '2026-12-06T06:00:00.000Z'};
+        renderFilters(document.getElementById('filters-container'), vi.fn(), initial);
+        expect(getFilterValues()).toMatchObject(initial);
+    });
+
+    it('auto-searches when the type select changes', () => {
+        const onSearch = vi.fn();
+        renderFilters(document.getElementById('filters-container'), onSearch);
+        document.getElementById('filter-type').dispatchEvent(new Event('change'));
+        expect(onSearch).toHaveBeenCalledTimes(1);
+    });
 });

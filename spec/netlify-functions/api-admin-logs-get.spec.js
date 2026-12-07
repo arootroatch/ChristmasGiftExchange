@@ -160,6 +160,29 @@ describe("api-admin-logs-get", () => {
         expect(body.logs[0].message).toBe("Exchange created");
     });
 
+    const logsOfType = async (type) => {
+        await seedUsers(db, adminUser);
+        await db.collection("logs").insertMany(["Auth failed", "Admin login failed - invalid code", "Rate limit exceeded", "Something odd"]
+            .map(message => ({level: "warn", message, endpoint: null, ip: null, metadata: {}, timestamp: new Date()})));
+        const response = await handler(buildEvent("GET", {
+            headers: {cookie: await authCookie(adminUser._id)},
+            queryStringParameters: {type},
+        }));
+        return JSON.parse(response.body).logs.map(l => l.message).sort();
+    };
+
+    it("filters by log type, matching every message of that type", async () => {
+        expect(await logsOfType("authFailed")).toEqual(["Admin login failed - invalid code", "Auth failed"]);
+    });
+
+    it("filters the other type to unclassified messages", async () => {
+        expect(await logsOfType("other")).toEqual(["Something odd"]);
+    });
+
+    it("ignores an unknown log type", async () => {
+        expect(await logsOfType("bogus")).toHaveLength(4);
+    });
+
     it("paginates results with page size 50", async () => {
         await seedUsers(db, adminUser);
         const col = db.collection("logs");

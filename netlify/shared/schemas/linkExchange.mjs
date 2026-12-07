@@ -24,4 +24,5 @@ export const collection = 'linkExchanges';
 export const indexes = [
     {key: {exchangeId: 1}, options: {unique: true}},
     {key: {organizer: 1}},
+    {key: {createdAt: 1}},
 ];
