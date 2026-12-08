@@ -152,6 +152,8 @@ describe("SEO", () => {
     it.each([
       "I never received my email. How can I find out who I'm buying a gift for?",
       "I organized an exchange. Can I see the results so I can help someone who lost their email?",
+      "I organized a Names from a Hat exchange. Can I see who has drawn a name?",
+      "I lost the link to my Names from a Hat exchange. How do I get it back?",
     ])("answers the question: %s", (question) => {
       const questions = [...guide.querySelectorAll("h3")].map(h => h.textContent);
       expect(questions).toContain(question);

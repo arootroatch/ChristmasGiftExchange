@@ -142,6 +142,32 @@ describe('OrganizedSection', () => {
     expect([rows()[1], rows()[2]].map(blurredTexts)).toEqual([['Alex'], ['Whitney']]);
   });
 
+  it('link draw: shows the share link so the organizer can resend it', async () => {
+    await renderWith([linkDraw({exchangeId: 'abc-123'})]);
+
+    const input = cards()[0].querySelector('input[readonly]');
+    expect(input.value).toBe(`${location.origin}/draw?id=abc-123`);
+    expect(cards()[0].querySelector('button[aria-label="Copy link"]')).not.toBeNull();
+  });
+
+  it('link draw: copies that card\'s link when its copy button is clicked', async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    Object.defineProperty(navigator, 'clipboard', {value: {writeText}, configurable: true});
+    await renderWith([linkDraw({exchangeId: 'first'}), linkDraw({exchangeId: 'second'})]);
+
+    cards()[1].querySelector('button[aria-label="Copy link"]').click();
+
+    expect(writeText).toHaveBeenCalledWith(`${location.origin}/draw?id=second`);
+    await vi.waitFor(() => expect(cards()[1].querySelector('[role="status"]').textContent).toBe('Link copied to clipboard!'));
+    expect(cards()[0].querySelector('[role="status"]').textContent).toBe('');
+  });
+
+  it('does not show a share link for non-link exchanges', async () => {
+    await renderWith([secretSanta()]);
+
+    expect(section().querySelector('input[readonly]')).toBeNull();
+  });
+
   it('escapes names and emails', async () => {
     await renderWith([secretSanta({
       results: [{giverName: '<b>x</b>', giverEmail: '<b>e</b>@test.com', recipientName: '<b>y</b>', recipientEmail: '<b>r</b>@test.com', recipientIsYou: false}],
