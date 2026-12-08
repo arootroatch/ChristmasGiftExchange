@@ -1,6 +1,6 @@
 import {isBmcConsented} from "./CookieBanner.js";
+import {bmcUrl} from "./bmcLinks.js";
 
-export const bmcUrl = "https://buymeacoffee.com/arootroatch";
 const bmcContainerId = "bmc-button-container";
 const bmcImageUrl = "https://img.buymeacoffee.com/button-api/?text=Buy me a coffee&emoji=☕&slug=arootroatch&button_colour=69292a&font_colour=ffffff&font_family=Arial&outline_colour=ffffff&coffee_colour=FFDD00";
 

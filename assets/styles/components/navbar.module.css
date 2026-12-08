@@ -109,6 +109,12 @@
   transition: filter 0.15s;
 }
 
+.coffeeLogo {
+  display: block;
+  height: 17px;
+  width: auto;
+}
+
 .coffeeLink:hover {
   color: #1a1a1a;
   filter: brightness(1.08);

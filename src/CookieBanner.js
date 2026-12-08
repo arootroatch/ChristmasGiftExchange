@@ -1,12 +1,13 @@
 import styles from '../assets/styles/components/cookie-banner.module.css';
 import {addEventListener, selectElement} from './utils.js';
+import {bmcLogoUrl} from './bmcLinks.js';
 
 const CONSENT_KEY = "cookie-consent";
 const bannerId = "cookie-banner";
 
 function template() {
   return `<div id="${bannerId}" class="${styles.banner}">
-    <div class="${styles.message}"><img class="${styles.logo}" src="https://cdn.buymeacoffee.com/buttons/bmc-new-btn-logo.svg" alt="BMC"><p class="${styles.text}">This site uses a session cookie for authentication and optional cookies from <strong>Buy Me a Coffee</strong> to power the support widget. No tracking, no ads.</p></div>
+    <div class="${styles.message}"><img class="${styles.logo}" src="${bmcLogoUrl}" alt="BMC"><p class="${styles.text}">This site uses a session cookie for authentication and optional cookies from <strong>Buy Me a Coffee</strong> to power the support widget. No tracking, no ads.</p></div>
     <div class="${styles.buttons}">
       <button class="${styles.btn} ${styles.btnReject}" id="cookie-reject">Reject</button>
       <button class="${styles.btn} ${styles.btnAccept}" id="cookie-accept">Accept</button>

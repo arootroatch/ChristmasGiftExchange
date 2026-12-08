@@ -63,6 +63,14 @@ describe("Navbar", () => {
     expect(link.getAttribute("aria-label")).toBe("Buy me a coffee");
   });
 
+  it("shows the Buy Me a Coffee cup logo in the coffee link", () => {
+    init();
+
+    const logo = document.querySelector('#navbar a[href="https://buymeacoffee.com/arootroatch"] img');
+    expect(logo.getAttribute("src")).toBe("https://cdn.buymeacoffee.com/buttons/bmc-new-btn-logo.svg");
+    expect(logo.getAttribute("alt")).toBe("");
+  });
+
   it("does not render user info when not logged in", () => {
     init();
 
