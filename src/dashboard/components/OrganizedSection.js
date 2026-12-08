@@ -69,21 +69,19 @@ function recipientTemplate(result) {
 }
 
 function rowTemplate(exchange, result) {
-  const blurGiver = result.recipientIsYou && (exchange.isSecretSanta || exchange.isLinkMode);
-  const blurRecipient = exchange.isLinkMode && exchange.organizerMatched === false && result.hasDrawn;
+  const blurRecipient = (exchange.isSecretSanta || exchange.isLinkMode) && result.hasDrawn !== false;
   const showEmails = !exchange.isLinkMode;
   const giverEmail = showEmails
-    ? `<span class="${styles.email}${blurClass(blurGiver)}">${escape(result.giverEmail)}</span>`
+    ? `<span class="${styles.email}">${escape(result.giverEmail)}</span>`
     : '';
   const recipientEmail = showEmails
-    ? `<span class="${styles.email}">${escape(result.recipientEmail)}</span>`
+    ? `<span class="${styles.email}${blurClass(blurRecipient)}">${escape(result.recipientEmail)}</span>`
     : '';
   return `
     <li class="${styles.row}">
       <div class="${styles.giverCell}">
         <div class="${styles.nameLine}">
-          <span class="${styles.giver}${blurClass(blurGiver)}">${escape(result.giverName)}</span>
-          ${blurGiver ? revealButton : ''}
+          <span class="${styles.giver}">${escape(result.giverName)}</span>
         </div>
         ${giverEmail}
       </div>
