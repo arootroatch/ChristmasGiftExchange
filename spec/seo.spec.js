@@ -103,6 +103,11 @@ describe("SEO", () => {
         expect(text).toContain(fact);
       });
 
+      it("states that emailing results to yourself saves them to your dashboard", () => {
+        expect(text).toContain("Emailing the results only to yourself saves the names, households and matches under your email address");
+        expect(text).not.toContain("but not the results");
+      });
+
       it("states that emails and names are kept until deletion is requested", () => {
         expect(text).toContain("until you ask us to delete");
       });

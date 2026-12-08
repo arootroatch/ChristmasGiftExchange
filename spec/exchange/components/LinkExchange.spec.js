@@ -47,6 +47,18 @@ describe("LinkExchange", () => {
     shouldSelect("#linkExchangeContainer");
   });
 
+  it("lists what saving with your email gets you in Names from a Hat", () => {
+    triggerLinkAssign();
+
+    const prompt = document.querySelector("#linkExchangeContainer");
+    expect(prompt.textContent).toContain("Saving it with your email lets you:");
+    expect(prompt.textContent).toContain("Get your share link back anytime");
+    expect(prompt.textContent).toContain("See who has drawn a name");
+  });
+
+  const postedBody = () => JSON.parse(global.fetch.mock.calls
+    .find(([url]) => url === "/.netlify/functions/api-link-exchange-post")[1].body);
+
   it("does not render when isSecretSanta but not isLinkMode", () => {
     triggerNonLinkSecretSantaAssign();
     shouldNotSelect("#linkExchangeContainer");
@@ -80,6 +92,13 @@ describe("LinkExchange", () => {
         expect.objectContaining({method: "POST"})
       );
       expect(document.querySelector("#auth-email")).toBeNull();
+    });
+
+    it("tells the server not to save it for the organizer", async () => {
+      document.querySelector("#linkSaveNoBtn").click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(postedBody().saveForOrganizer).toBe(false);
     });
 
     it("calls completeExchange('link') on success", async () => {
@@ -224,6 +243,20 @@ describe("LinkExchange", () => {
         expect.objectContaining({method: "POST"})
       );
       expect(state.completeExchange).toHaveBeenCalledWith("link");
+    });
+
+    it("tells the server to save it for the organizer on Yes", async () => {
+      document.querySelector("#linkSaveYesBtn").click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(postedBody().saveForOrganizer).toBe(true);
+    });
+
+    it("does not save it for a signed-in organizer who clicks No thanks", async () => {
+      document.querySelector("#linkSaveNoBtn").click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(postedBody().saveForOrganizer).toBe(false);
     });
   });
 });

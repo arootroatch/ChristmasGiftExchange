@@ -10,9 +10,9 @@ export function removeOrganizerGate() {
   selectElement(`#${containerId}`)?.remove();
 }
 
-export function showOrganizerGate({heading, onSuccess}) {
+export function showOrganizerGate({heading, intro, onSuccess}) {
   removeOrganizerGate();
-  const html = `<div id="${containerId}" class="${dialogStyles.organizerFormContainer} show">${authGateTemplate({heading, showName: true, buttonClass: btnStyles.button})}</div>`;
+  const html = `<div id="${containerId}" class="${dialogStyles.organizerFormContainer} show">${authGateTemplate({heading, intro, showName: true, buttonClass: btnStyles.button})}</div>`;
   document.body.insertAdjacentHTML("beforeend", html);
   initAuthGate({
     onSuccess: () => {

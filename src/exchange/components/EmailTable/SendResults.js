@@ -27,7 +27,7 @@ export function resultsTableHtml({assignments}) {
 function confirmationTemplate({isSecretSanta}) {
   let html = `
     <div id="${confirmId}" class="${confirmStyles.sendEmails} show">
-      <p>Your exchange will not be saved. Recipients will not be able to look up wishlists or contact info. Be sure to save your results email or take a screenshot!</p>`;
+      <p>We'll email the results only to you and save them in your dashboard. Your participants won't be emailed, so they won't be able to look up who they drew, wishlists or contact info.</p>`;
   if (isSecretSanta) {
     html += `<p>This will reveal all gift exchange assignments on your screen.</p>`;
   }
@@ -48,12 +48,17 @@ export function showConfirmation(state) {
   });
 }
 
-async function submitResults({assignments}) {
+async function submitResults({exchangeId, isSecretSanta, houses, assignments}) {
   selectElement(`#${confirmId}`)?.remove();
 
   await apiFetch("/.netlify/functions/api-results-email-post", {
     method: "POST",
-    body: {assignments},
+    body: {
+      exchangeId,
+      isSecretSanta,
+      houses: houses.map(h => ({name: h.name, members: h.members})),
+      assignments,
+    },
     onSuccess: () => {
       completeExchange("success");
     },

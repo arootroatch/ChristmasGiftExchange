@@ -7,7 +7,7 @@ vi.mock('../../netlify/shared/logger.mjs');
 import {logger} from '../../netlify/shared/logger.mjs';
 
 describe('api-link-exchange-post', () => {
-    let db, handler, mongo;
+    let db, handler, mongo, mockFetch;
     const postPath = '/.netlify/functions/api-link-exchange-post';
 
     beforeAll(async () => {
@@ -15,17 +15,25 @@ describe('api-link-exchange-post', () => {
         ({db} = mongo);
         process.env.URL = 'https://test.netlify.app';
         process.env.JWT_SECRET = 'test-secret';
+        process.env.POSTMARK_SERVER_TOKEN = 'test-postmark-token';
+        process.env.CONTEXT = 'production';
+        mockFetch = vi.fn().mockResolvedValue({ok: true, json: () => Promise.resolve({})});
+        vi.stubGlobal('fetch', mockFetch);
         const module = await import('../../netlify/functions/api-link-exchange-post.mjs');
         handler = module.handler;
     });
 
     afterEach(async () => {
         await cleanCollections(db, 'users', 'linkExchanges', 'rateLimits');
+        mockFetch.mockClear();
     });
 
     afterAll(async () => {
         delete process.env.URL;
         delete process.env.JWT_SECRET;
+        delete process.env.POSTMARK_SERVER_TOKEN;
+        delete process.env.CONTEXT;
+        vi.unstubAllGlobals();
         await teardownMongo(mongo);
     });
 
@@ -87,6 +95,48 @@ describe('api-link-exchange-post', () => {
 
         const doc = await db.collection('linkExchanges').findOne({exchangeId: validExchangeId});
         expect(doc.organizer.equals(organizer._id)).toBe(true);
+    });
+
+    describe('saving for the organizer', () => {
+        const guideEmails = () => mockFetch.mock.calls
+            .filter(([url]) => url === 'https://api.postmarkapp.com/email')
+            .map(([, init]) => JSON.parse(init.body));
+
+        async function postSignedIn(body) {
+            const organizer = makeUser({name: 'Organizer', email: 'organizer@test.com'});
+            await seedUsers(db, organizer);
+            const cookie = await authCookie(organizer._id);
+            await handler(buildEvent('POST', {body, path: postPath, headers: {cookie}}));
+            return organizer;
+        }
+
+        const findDoc = () => db.collection('linkExchanges').findOne({exchangeId: validExchangeId});
+
+        it('saveForOrganizer true: links the organizer and sends a guide with the share link', async () => {
+            const organizer = await postSignedIn({...payload, saveForOrganizer: true});
+
+            expect((await findDoc()).organizer.equals(organizer._id)).toBe(true);
+            const emails = guideEmails();
+            expect(emails).toHaveLength(1);
+            expect(emails[0].To).toBe('organizer@test.com');
+            expect(emails[0].Subject).toBe('Your Names from a Hat link is ready to share');
+            expect(emails[0].HtmlBody).toContain(`href="https://test.netlify.app/draw?id=${validExchangeId}"`);
+            expect(emails[0].HtmlBody).toContain('Thanks for organizing a Names from a Hat draw for your group of 2!');
+        });
+
+        it('saveForOrganizer false: does not link a signed-in organizer or email them', async () => {
+            await postSignedIn({...payload, saveForOrganizer: false});
+
+            expect((await findDoc()).organizer).toBeUndefined();
+            expect(guideEmails()).toHaveLength(0);
+        });
+
+        it('sends no guide without a session', async () => {
+            await handler(buildEvent('POST', {body: {...payload, saveForOrganizer: true}, path: postPath}));
+
+            expect((await findDoc()).organizer).toBeUndefined();
+            expect(guideEmails()).toHaveLength(0);
+        });
     });
 
     it('rejects duplicate participant names', async () => {

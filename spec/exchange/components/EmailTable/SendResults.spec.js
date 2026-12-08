@@ -9,6 +9,8 @@ function setupState() {
   getState().isSecretSanta = false;
   getState().participants = [{name: "Alex", email: ""}, {name: "Whitney", email: ""}];
   getState().assignments = [{giver: "Alex", recipient: "Whitney"}, {giver: "Whitney", recipient: "Alex"}];
+  getState().exchangeId = "55eacc44-5530-4d2b-92b7-19c375e70903";
+  getState().houses = [{id: "house-1", name: "Family", members: ["Alex", "Whitney"]}];
   setOrganizer();
 }
 
@@ -51,7 +53,7 @@ describe("SendResults", () => {
       expect(document.querySelector("#sendResultsEmail")).toBeNull();
     });
 
-    it("calls api-results-email-post with assignments on Continue", async () => {
+    it("calls api-results-email-post with the exchange so it's saved to the dashboard", async () => {
       setupState();
       stubFetch(true, 200, {message: "sent"});
 
@@ -66,7 +68,9 @@ describe("SendResults", () => {
       expect(url).toBe("/.netlify/functions/api-results-email-post");
       expect(options.method).toBe("POST");
       const body = JSON.parse(options.body);
-      expect(body.exchangeId).toBeUndefined();
+      expect(body.exchangeId).toBe("55eacc44-5530-4d2b-92b7-19c375e70903");
+      expect(body.isSecretSanta).toBe(false);
+      expect(body.houses).toEqual([{name: "Family", members: ["Alex", "Whitney"]}]);
       expect(body.assignments).toEqual([
         {giver: "Alex", recipient: "Whitney"},
         {giver: "Whitney", recipient: "Alex"},

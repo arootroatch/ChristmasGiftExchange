@@ -1,4 +1,4 @@
-import {getUsersCollection, getExchangesCollection, getLinkExchangesCollection} from "../shared/db.mjs";
+import {getUsersCollection, getExchangesCollection, getLinkExchangesCollection, getResultsExchangesCollection} from "../shared/db.mjs";
 import {apiHandler} from "../shared/middleware.mjs";
 import {ok} from "../shared/responses.mjs";
 import {exchangeSchema} from "../shared/schemas/exchange.mjs";
@@ -77,11 +77,26 @@ function enrichLinkExchange(exchange, user) {
     };
 }
 
+function enrichResultsExchange(exchange) {
+    return {
+        exchangeId: exchange.exchangeId,
+        createdAt: exchange.createdAt,
+        isSecretSanta: exchange.isSecretSanta,
+        isResultsOnly: true,
+        participantNames: exchange.participants,
+        houses: exchange.houses.map(h => ({name: h.name, members: h.members})),
+        participants: exchange.participants.map(name => ({name})),
+        isOrganizer: true,
+        results: exchange.assignments.map(a => ({giverName: a.giver, recipientName: a.recipient})),
+    };
+}
+
 export const handler = apiHandler("GET", async (event) => {
     const user = event.user;
     const usersCol = await getUsersCollection();
     const exchangesCol = await getExchangesCollection();
     const linkExchangesCol = await getLinkExchangesCollection();
+    const resultsExchangesCol = await getResultsExchangesCollection();
 
     const exchanges = await exchangesCol
         .find({$or: [{participants: user._id}, {organizer: user._id}]})
@@ -92,10 +107,14 @@ export const handler = apiHandler("GET", async (event) => {
         .sort({createdAt: -1})
         .toArray();
 
+    const resultsExchanges = await resultsExchangesCol
+        .find({organizer: user._id})
+        .toArray();
+
     const enrichedExchanges = await Promise.all(exchanges.map(ex => enrichExchange(exchangeSchema.parse(ex), usersCol, user)));
     const enrichedLinkExchanges = linkExchanges.map(ex => enrichLinkExchange(ex, user));
 
-    const results = [...enrichedExchanges, ...enrichedLinkExchanges]
+    const results = [...enrichedExchanges, ...enrichedLinkExchanges, ...resultsExchanges.map(enrichResultsExchange)]
         .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     return ok(results);

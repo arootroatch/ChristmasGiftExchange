@@ -52,3 +52,8 @@ export async function getLinkExchangesCollection() {
     const db = await getDb();
     return db.collection("linkExchanges");
 }
+
+export async function getResultsExchangesCollection() {
+    const db = await getDb();
+    return db.collection("resultsExchanges");
+}

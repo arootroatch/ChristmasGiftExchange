@@ -1,10 +1,11 @@
 import {apiFetch, setLoadingState, clearLoadingState, selectElement, addEventListener} from "./utils.js";
 import {setSessionUser} from "./session.js";
 
-export function authGateTemplate({heading, showName, buttonClass = 'button', gateClass = ''} = {}) {
+export function authGateTemplate({heading, intro = '', showName, buttonClass = 'button', gateClass = ''} = {}) {
     return `
         <div id="auth-gate" class="${gateClass}">
             <h2>${heading || "Verify Your Email"}</h2>
+            ${intro}
             <div id="auth-email-step">
                 ${showName ? '<label>Your name<input type="text" id="auth-name" required></label>' : ''}
                 <label>Your email<input type="email" id="auth-email" required></label>

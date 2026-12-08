@@ -49,6 +49,7 @@ describe('api-email-preview-get', () => {
         expect(body).toContain('contactInfo');
         expect(body).toContain('errorAlert');
         expect(body).toContain('verificationCode');
+        expect(body).toContain('organizerGuide');
         expect(body).not.toContain('layout');
         expect(body).not.toContain('escapeHtml');
         expect(body).not.toContain('wishlistLink');

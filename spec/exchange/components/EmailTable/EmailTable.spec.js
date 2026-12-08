@@ -293,7 +293,8 @@ describe('emailTable', () => {
       const confirm = document.querySelector("#sendResultsConfirm");
       expect(confirm).not.toBeNull();
       expect(confirm.classList).toContain(confirmStyles.sendEmails);
-      expect(confirm.textContent).toContain("Your exchange will not be saved");
+      expect(confirm.textContent).toContain("We'll email the results only to you and save them in your dashboard.");
+      expect(confirm.textContent).toContain("Your participants won't be emailed");
     });
 
     it("shows reveal warning in secret santa mode", () => {
@@ -349,7 +350,7 @@ describe('emailTable', () => {
       );
       const body = JSON.parse(global.fetch.mock.calls[0][1].body);
       expect(body.token).toBeUndefined();
-      expect(body.exchangeId).toBeUndefined();
+      expect(body.exchangeId).toBe(getState().exchangeId);
       expect(body.name).toBeUndefined();
       expect(body.email).toBeUndefined();
       expect(body.assignments).toEqual(getState().assignments);

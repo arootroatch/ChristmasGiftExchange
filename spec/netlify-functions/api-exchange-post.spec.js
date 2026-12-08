@@ -331,6 +331,49 @@ describe('api-exchange-post', () => {
         expect(body.emailsFailed).toEqual([]);
     });
 
+    describe('organizer guide email', () => {
+        const guideEmails = () => mockFetch.mock.calls
+            .filter(([url]) => url === 'https://api.postmarkapp.com/email')
+            .map(([, init]) => JSON.parse(init.body));
+
+        async function postAsOrganizer(payload = exchangePayload) {
+            const organizerId = await insertOrganizer();
+            const cookie = await authCookie(organizerId);
+            return handler(buildEvent('POST', {body: payload, path: postPath, headers: {cookie}}));
+        }
+
+        it.each([
+            [true, 'Your Secret Santa is all set', 'Thanks for organizing a Secret Santa for your group of 3!'],
+            [false, 'Your gift exchange is all set', 'Thanks for organizing a gift exchange for your group of 3!'],
+        ])('isSecretSanta %s: sends the organizer a guide tailored to the exchange', async (isSecretSanta, subject, thanks) => {
+            await postAsOrganizer({...exchangePayload, isSecretSanta});
+
+            const [email] = guideEmails();
+            expect(guideEmails()).toHaveLength(1);
+            expect(email.To).toBe('organizer@test.com');
+            expect(email.Subject).toBe(subject);
+            expect(email.HtmlBody).toContain('Hi Organizer,');
+            expect(email.HtmlBody).toContain(thanks);
+            expect(email.HtmlBody).toContain('href="https://test.netlify.app/dashboard/organized"');
+        });
+
+        it('still succeeds and logs when the guide email fails', async () => {
+            mockFetch.mockImplementation(async (url) => url === 'https://api.postmarkapp.com/email'
+                ? {ok: false, status: 500, text: async () => 'boom'}
+                : {ok: true, json: async () => []});
+            try {
+                const response = await postAsOrganizer();
+
+                expect(response.statusCode).toBe(200);
+                expect(await db.collection('exchanges').countDocuments()).toBe(1);
+                expect(vi.mocked(logger.error)).toHaveBeenCalledWith('Organizer guide email failed', expect.objectContaining({exchangeId: 'test-exchange-123'}));
+            } finally {
+                mockFetch.mockReset();
+                mockFetch.mockResolvedValue({ok: true, json: () => Promise.resolve([])});
+            }
+        });
+    });
+
     it('logs info when exchange is created', async () => {
         const organizerId = await insertOrganizer();
         const cookie = await authCookie(organizerId);

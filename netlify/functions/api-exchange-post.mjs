@@ -2,6 +2,7 @@ import {getExchangesCollection, getUsersCollection} from "../shared/db.mjs";
 import {apiHandler, validateBody, requestEndpoint} from "../shared/middleware.mjs";
 import {badRequest, ok} from "../shared/responses.mjs";
 import {sendBatchEmails} from "../shared/giverNotification.mjs";
+import {sendOrganizerGuide} from "../shared/organizerNotification.mjs";
 import {logger} from "../shared/logger.mjs";
 import {z} from "zod";
 import {emailInputSchema} from "../shared/email.mjs";
@@ -130,6 +131,12 @@ export const handler = apiHandler("POST", async (event) => {
     });
 
     const {emailsFailed} = await sendBatchEmails(data.participants, data.assignments, userByEmail, data.exchangeId);
+    await sendOrganizerGuide({
+        user: event.user,
+        mode: data.isSecretSanta ? "secret-santa" : "quick-match",
+        participantCount: data.participants.length,
+        exchangeId: data.exchangeId,
+    });
 
     logger.info("Exchange created", {endpoint: requestEndpoint(event), ip: event.ip, exchangeId: data.exchangeId, participantCount: data.participants.length});
     if (emailsFailed.length > 0) {
