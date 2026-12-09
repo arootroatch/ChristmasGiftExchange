@@ -42,6 +42,9 @@ export function dashboardLinkTemplate(styles = {}) {
     <p class="dashboardLink-desc">
       Find out who you're buying a gift for, peek at their wishlist, share your own wishes and mailing info with your Secret Santa, or even reuse last year's exchange!
     </p>
+    <p class="dashboardLink-desc dashboardLink-new">
+      <span class="dashboardLink-newBadge">New</span> Organizers can now see the results of their exchanges, so you can help anyone who lost their email.
+    </p>
     <a href="/dashboard" class="${btn} dashboardLink-btn">Participant Dashboard</a>
   </div>`;
 }

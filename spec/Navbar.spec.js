@@ -49,6 +49,28 @@ describe("Navbar", () => {
     expect(link.getAttribute("href")).toBe("/");
   });
 
+  it.each([
+    ["logged out", null],
+    ["logged in", {name: "Alice", email: "alice@test.com"}],
+  ])("renders a Buy Me a Coffee link that opens in a new tab when %s", (_, user) => {
+    getSessionUser.mockReturnValue(user);
+    init();
+
+    const link = document.querySelector('#navbar a[href="https://buymeacoffee.com/arootroatch"]');
+    expect(link).not.toBeNull();
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener");
+    expect(link.getAttribute("aria-label")).toBe("Buy me a coffee");
+  });
+
+  it("shows the Buy Me a Coffee cup logo in the coffee link", () => {
+    init();
+
+    const logo = document.querySelector('#navbar a[href="https://buymeacoffee.com/arootroatch"] img');
+    expect(logo.getAttribute("src")).toBe("https://cdn.buymeacoffee.com/buttons/bmc-new-btn-logo.svg");
+    expect(logo.getAttribute("alt")).toBe("");
+  });
+
   it("does not render user info when not logged in", () => {
     init();
 

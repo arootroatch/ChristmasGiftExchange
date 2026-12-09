@@ -99,26 +99,29 @@ describe('OrganizedSection', () => {
     ]);
   });
 
-  it('blurs only the row where the organizer is the recipient in secret santa', async () => {
+  const blurredTexts = (row) => [...row.querySelectorAll(`.${styles.blurred}`)].map(el => el.textContent);
+
+  it('secret santa: blurs every recipient name and email, leaving givers visible', async () => {
     await renderWith([secretSanta()]);
 
-    const blurred = blurredRows();
-    expect(blurred).toHaveLength(1);
-    expect(blurred[0]).toBe(rows()[2]);
-    const blurredTexts = [...blurred[0].querySelectorAll(`.${styles.blurred}`)].map(el => el.textContent);
-    expect(blurredTexts).toEqual(['Hunter', 'hunter@test.com']);
-    expect(blurred[0].textContent.replace(/\s+/g, ' ')).toContain('→ Alex alex@test.com');
-    expect(blurred[0].querySelector('button.reveal-btn')).not.toBeNull();
+    expect(blurredRows()).toEqual([...rows()]);
+    expect([...rows()].map(blurredTexts)).toEqual([
+      ['Whitney', 'whitney@test.com'],
+      ['Hunter', 'hunter@test.com'],
+      ['Alex', 'alex@test.com'],
+    ]);
+    rows().forEach(row => expect(row.querySelector('button.reveal-btn')).not.toBeNull());
   });
 
-  it('reveal button unblurs that row', async () => {
+  it('reveal button unblurs only that row', async () => {
     await renderWith([secretSanta()]);
 
-    const row = rows()[2];
+    const row = rows()[1];
     row.querySelector('.reveal-btn').click();
 
     expect(row.querySelectorAll(`.${styles.blurred}`)).toHaveLength(0);
     expect(row.querySelector('.reveal-btn')).toBeNull();
+    expect(blurredRows()).toEqual([rows()[0], rows()[2]]);
   });
 
   it('does not blur non-secret-santa exchanges', async () => {
@@ -128,34 +131,41 @@ describe('OrganizedSection', () => {
     expect(section().querySelector('.reveal-btn')).toBeNull();
   });
 
-  it("link draw: shows hasn't drawn yet and blurs only the organizer row when matched", async () => {
+  it("link draw: shows hasn't drawn yet unblurred and blurs every drawn recipient", async () => {
     await renderWith([linkDraw()]);
 
     expect(cards()[0].querySelector('h3').textContent).toContain('Link draw');
     expect(rows()[0].textContent).toContain("hasn't drawn yet");
     expect(rows()[0].textContent).not.toContain('@');
-    expect(blurredRows()).toEqual([rows()[1]]);
-    const blurredTexts = [...rows()[1].querySelectorAll(`.${styles.blurred}`)].map(el => el.textContent);
-    expect(blurredTexts).toEqual(['Whitney']);
-    expect(rows()[2].textContent).toContain('Whitney');
+    expect(rows()[0].querySelector('.reveal-btn')).toBeNull();
+    expect(blurredRows()).toEqual([rows()[1], rows()[2]]);
+    expect([rows()[1], rows()[2]].map(blurredTexts)).toEqual([['Alex'], ['Whitney']]);
   });
 
-  it('link draw: blurs every drawn recipient when organizerMatched is false', async () => {
-    await renderWith([linkDraw({
-      organizerMatched: false,
-      results: [
-        {giverName: 'Alex', hasDrawn: false, recipientName: null, recipientIsYou: false},
-        {giverName: 'Whitney', hasDrawn: true, recipientName: 'Hunter', recipientIsYou: false},
-        {giverName: 'Hunter', hasDrawn: true, recipientName: 'Whitney', recipientIsYou: false},
-      ],
-    })]);
+  it('link draw: shows the share link so the organizer can resend it', async () => {
+    await renderWith([linkDraw({exchangeId: 'abc-123'})]);
 
-    expect(blurredRows()).toEqual([rows()[1], rows()[2]]);
-    const blurredTexts = blurredRows().map(r => [...r.querySelectorAll(`.${styles.blurred}`)].map(el => el.textContent));
-    expect(blurredTexts).toEqual([['Hunter'], ['Whitney']]);
+    const input = cards()[0].querySelector('input[readonly]');
+    expect(input.value).toBe(`${location.origin}/draw?id=abc-123`);
+    expect(cards()[0].querySelector('button[aria-label="Copy link"]')).not.toBeNull();
+  });
 
-    rows()[1].querySelector('.reveal-btn').click();
-    expect(blurredRows()).toEqual([rows()[2]]);
+  it('link draw: copies that card\'s link when its copy button is clicked', async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    Object.defineProperty(navigator, 'clipboard', {value: {writeText}, configurable: true});
+    await renderWith([linkDraw({exchangeId: 'first'}), linkDraw({exchangeId: 'second'})]);
+
+    cards()[1].querySelector('button[aria-label="Copy link"]').click();
+
+    expect(writeText).toHaveBeenCalledWith(`${location.origin}/draw?id=second`);
+    await vi.waitFor(() => expect(cards()[1].querySelector('[role="status"]').textContent).toBe('Link copied to clipboard!'));
+    expect(cards()[0].querySelector('[role="status"]').textContent).toBe('');
+  });
+
+  it('does not show a share link for non-link exchanges', async () => {
+    await renderWith([secretSanta()]);
+
+    expect(section().querySelector('input[readonly]')).toBeNull();
   });
 
   it('escapes names and emails', async () => {

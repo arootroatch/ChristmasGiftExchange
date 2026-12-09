@@ -217,6 +217,18 @@ describe("api-my-exchanges-get", () => {
             expect(exchange).not.toHaveProperty("assignments");
         });
 
+        it("includes exchanges the user organized without participating in", async () => {
+            const organizer = makeUser({email: "organizer@test.com"});
+            await seedUsers(db, organizer);
+            await seedOrganizedSecretSanta({organizer: organizer._id});
+
+            const exchanges = await getBody(organizer._id);
+
+            expect(exchanges).toHaveLength(1);
+            expect(exchanges[0].isOrganizer).toBe(true);
+            expect(exchanges[0].results.map(r => r.recipientIsYou)).toEqual([false, false, false]);
+        });
+
         it("omits results for exchanges the user only participates in", async () => {
             await seedOrganizedSecretSanta({organizer: whitney._id});
 

@@ -1,5 +1,6 @@
 import {selectElement, escape} from '../../utils.js';
 import {loadMyExchanges} from '../myExchanges.js';
+import {copyLinkFieldTemplate, initCopyLinkField, drawUrl} from '../../CopyLinkField.js';
 import styles from '../../../assets/styles/dashboard/components/organized.module.css';
 
 export function init() {
@@ -34,6 +35,7 @@ function attachListeners(container) {
   container.querySelectorAll('.reveal-btn').forEach(btn => {
     btn.addEventListener('click', () => reveal(btn));
   });
+  container.querySelectorAll('[data-share-link]').forEach(initCopyLinkField);
 }
 
 function reveal(btn) {
@@ -52,9 +54,17 @@ function cardTemplate(exchange) {
   return `
     <div class="${styles.card} card-slide">
       <h3>${new Date(exchange.createdAt).toLocaleDateString()}<span class="${styles.mode}">${modeLabel(exchange)}</span></h3>
+      ${exchange.isLinkMode ? shareLinkTemplate(exchange) : ''}
       <div class="${styles.header}" aria-hidden="true"><span>Giver</span><span></span><span>Recipient</span></div>
       <ul class="${styles.rows}">${exchange.results.map(r => rowTemplate(exchange, r)).join('')}</ul>
     </div>`;
+}
+
+function shareLinkTemplate(exchange) {
+  return `<div class="${styles.shareLink}" data-share-link>
+        <p class="${styles.shareLabel}">Share link: send this to anyone who still needs to draw.</p>
+        ${copyLinkFieldTemplate(drawUrl(exchange.exchangeId))}
+      </div>`;
 }
 
 function blurClass(isBlurred) {
@@ -69,21 +79,19 @@ function recipientTemplate(result) {
 }
 
 function rowTemplate(exchange, result) {
-  const blurGiver = result.recipientIsYou && (exchange.isSecretSanta || exchange.isLinkMode);
-  const blurRecipient = exchange.isLinkMode && exchange.organizerMatched === false && result.hasDrawn;
+  const blurRecipient = (exchange.isSecretSanta || exchange.isLinkMode) && result.hasDrawn !== false;
   const showEmails = !exchange.isLinkMode;
   const giverEmail = showEmails
-    ? `<span class="${styles.email}${blurClass(blurGiver)}">${escape(result.giverEmail)}</span>`
+    ? `<span class="${styles.email}">${escape(result.giverEmail)}</span>`
     : '';
   const recipientEmail = showEmails
-    ? `<span class="${styles.email}">${escape(result.recipientEmail)}</span>`
+    ? `<span class="${styles.email}${blurClass(blurRecipient)}">${escape(result.recipientEmail)}</span>`
     : '';
   return `
     <li class="${styles.row}">
       <div class="${styles.giverCell}">
         <div class="${styles.nameLine}">
-          <span class="${styles.giver}${blurClass(blurGiver)}">${escape(result.giverName)}</span>
-          ${blurGiver ? revealButton : ''}
+          <span class="${styles.giver}">${escape(result.giverName)}</span>
         </div>
         ${giverEmail}
       </div>

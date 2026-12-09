@@ -144,6 +144,21 @@ describe("SEO", () => {
       expect(guide.querySelector(`a[href="${href}"]`)).not.toBeNull();
     });
 
+    it("links the Buy Me a Coffee mention to the tip page", () => {
+      const link = guide.querySelector('a[href="https://buymeacoffee.com/arootroatch"]');
+      expect(link.textContent).toBe("Buy Me a Coffee");
+    });
+
+    it.each([
+      "I never received my email. How can I find out who I'm buying a gift for?",
+      "I organized an exchange. Can I see the results so I can help someone who lost their email?",
+      "I organized a Names from a Hat exchange. Can I see who has drawn a name?",
+      "I lost the link to my Names from a Hat exchange. How do I get it back?",
+    ])("answers the question: %s", (question) => {
+      const questions = [...guide.querySelectorAll("h3")].map(h => h.textContent);
+      expect(questions).toContain(question);
+    });
+
     it("says plainly which modes need an email address", () => {
       expect(guide.textContent).toContain("Names from a Hat and Quick Match don't need any email addresses");
     });

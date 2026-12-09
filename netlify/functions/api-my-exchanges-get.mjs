@@ -84,7 +84,7 @@ export const handler = apiHandler("GET", async (event) => {
     const linkExchangesCol = await getLinkExchangesCollection();
 
     const exchanges = await exchangesCol
-        .find({participants: user._id})
+        .find({$or: [{participants: user._id}, {organizer: user._id}]})
         .sort({createdAt: -1})
         .toArray();
     const linkExchanges = await linkExchangesCol

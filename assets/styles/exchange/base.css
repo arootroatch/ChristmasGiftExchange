@@ -81,6 +81,24 @@ body:has(.exchange) {
   line-height: 1.5;
 }
 
+.dashboardLink-new {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.dashboardLink-newBadge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--burgundy);
+  color: var(--text-primary);
+  font-size: 0.7rem;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
 .ghost-text {
   color: rgba(255, 255, 255, 0.45);
   font-style: italic;

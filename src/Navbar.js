@@ -1,5 +1,6 @@
 import {getSessionUser, clearSession} from "./session.js";
 import {escape, selectElement} from "./utils.js";
+import {bmcUrl, bmcLogoUrl} from "./bmcLinks.js";
 import styles from '../assets/styles/components/navbar.module.css';
 
 const navbarId = "navbar";
@@ -16,12 +17,19 @@ function template(user) {
       </div>`
     : '';
 
+  const coffeeLink = `<a class="${styles.coffeeLink}" href="${bmcUrl}" target="_blank" rel="noopener" aria-label="Buy me a coffee">
+      <img class="${styles.coffeeLogo}" src="${bmcLogoUrl}" alt="" width="12" height="17"><span class="${styles.coffeeText}">Buy me a coffee</span>
+    </a>`;
+
   return `<nav id="${navbarId}" class="${styles.navbar}">
     <a class="${styles.siteLink}" href="/">
       <img class="${styles.favicon}" src="/favicon-32x32.png" alt="" width="24" height="24">
       <span class="${styles.siteTitle}">Gift Exchange Generator</span>
     </a>
-    ${rightSide}
+    <div class="${styles.rightSide}">
+      ${coffeeLink}
+      ${rightSide}
+    </div>
   </nav>`;
 }
 

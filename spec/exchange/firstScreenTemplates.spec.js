@@ -104,6 +104,12 @@ describe("firstScreenTemplates", () => {
       expect(dashboardLinkTemplate().toLowerCase()).toContain("gift");
     });
 
+    it("announces that organizers can now see their exchange results", () => {
+      const html = dashboardLinkTemplate();
+      expect(html).toContain('<span class="dashboardLink-newBadge">New</span>');
+      expect(html).toContain("Organizers can now see the results of their exchanges");
+    });
+
     it("does not use inline styles on the link", () => {
       expect(dashboardLinkTemplate()).not.toContain('style=');
     });
