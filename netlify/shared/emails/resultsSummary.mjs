@@ -1,7 +1,17 @@
 import {layout} from './layout.mjs';
 import {escapeHtml} from './escapeHtml.mjs';
+import {organizerGuideRows} from './organizerGuide.mjs';
+import {absoluteUrl, dashboardOrganizedPath} from '../links.mjs';
 
-export function render({name, assignments}) {
+const onlyCopyWarning = `
+    <tr>
+        <td align="center" style="padding: 30px 50px; font-size: 16px; color: #69292a; font-weight: bold;">
+            This is the only copy of your results. Please save this email or take a screenshot!
+        </td>
+    </tr>`;
+
+// organizerGuide: organizer note params, present when the exchange was saved to the dashboard.
+export function render({name, assignments, organizerGuide}) {
     const rows = assignments.map(a => `
                 <tr>
                     <td style="padding: 10px 16px; border-bottom: 1px solid #e0d8cc; font-size: 16px; color: #333;">${escapeHtml(a.giver)}</td>
@@ -27,14 +37,16 @@ export function render({name, assignments}) {
             </table>
         </td>
     </tr>
-    <tr>
-        <td align="center" style="padding: 30px 50px; font-size: 16px; color: #69292a; font-weight: bold;">
-            This is the only copy of your results. Please save this email or take a screenshot!
-        </td>
-    </tr>`);
+    ${organizerGuide ? organizerGuideRows(organizerGuide) : onlyCopyWarning}`);
 }
 
-export async function getData(db) {
+// Dev email preview: saved to the organizer's dashboard ("Send Me") vs. the legacy unsaved email.
+export const variants = [
+    {id: 'saved', label: 'Saved (Organizer Note)'},
+    {id: 'unsaved', label: 'Not Saved'},
+];
+
+export async function getData(db, variant = 'saved') {
     const exchange = await db.collection('exchanges').findOne();
     const usersCol = db.collection('users');
 
@@ -48,5 +60,9 @@ export async function getData(db) {
 
     const firstParticipant = await usersCol.findOne({_id: exchange.participants[0]});
 
-    return {name: firstParticipant.name, assignments};
+    return {
+        name: firstParticipant.name,
+        assignments,
+        ...(variant === 'saved' && {organizerGuide: {mode: 'results-only', dashboardUrl: absoluteUrl(dashboardOrganizedPath())}}),
+    };
 }

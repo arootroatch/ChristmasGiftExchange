@@ -3,6 +3,7 @@ import {selectElement, pushHTML, addEventListener, apiFetch, setLoadingState, cl
 import {showError} from "../../Snackbar.js";
 import {getSessionUser} from "../../session.js";
 import {removeOrganizerGate, showOrganizerGate} from "./organizerGate.js";
+import {organizerBenefitsTemplate} from "./organizerBenefits.js";
 import btnStyles from '../../../assets/styles/exchange/components/buttons.module.css';
 import confirmStyles from '../../../assets/styles/exchange/components/email-confirmation.module.css';
 
@@ -22,7 +23,8 @@ export function init() {
 
 function promptTemplate() {
   return `<div id="${containerId}" class="${confirmStyles.sendEmails} show">
-    <p>Save this exchange for reuse next year? (optional)</p>
+    <h2>Save this exchange? (optional)</h2>
+    ${organizerBenefitsTemplate("link")}
     <div>
       <button class="${btnStyles.button}" id="linkSaveYesBtn">Yes, save it</button>
       <button class="${btnStyles.button}" id="linkSaveNoBtn">No thanks</button>
@@ -91,6 +93,7 @@ function buildPayload() {
     exchangeId,
     houses: houses.map(h => ({name: h.name, members: h.members})),
     participants: assignments.map(a => ({name: a.giver, recipient: a.recipient})),
+    saveForOrganizer: lastClickedId === "linkSaveYesBtn",
   };
 }
 

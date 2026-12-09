@@ -1,7 +1,7 @@
 import {afterAll, afterEach, beforeAll, describe, expect, it} from "vitest";
 import {setupMongo, teardownMongo, cleanCollections} from '../shared/mongoSetup.js';
 import {ObjectId} from "mongodb";
-import {makeUser, makeExchange, makeLinkExchange, alex, whitney, hunter, seedUsers, seedExchange, seedLinkExchange} from "../shared/testData.js";
+import {makeUser, makeExchange, makeLinkExchange, makeResultsExchange, alex, whitney, hunter, seedUsers, seedExchange, seedLinkExchange, seedResultsExchange} from "../shared/testData.js";
 import {authCookie, buildEvent} from "../shared/specHelper.js";
 
 describe("api-my-exchanges-get", () => {
@@ -16,7 +16,7 @@ describe("api-my-exchanges-get", () => {
     });
 
     afterEach(async () => {
-        await cleanCollections(db, "users", "exchanges", "rateLimits", "linkExchanges");
+        await cleanCollections(db, "users", "exchanges", "rateLimits", "linkExchanges", "resultsExchanges");
     });
 
     afterAll(async () => {
@@ -227,6 +227,36 @@ describe("api-my-exchanges-get", () => {
             expect(exchanges).toHaveLength(1);
             expect(exchanges[0].isOrganizer).toBe(true);
             expect(exchanges[0].results.map(r => r.recipientIsYou)).toEqual([false, false, false]);
+        });
+
+        it("includes results-only exchanges the user saved, tagged isResultsOnly, without emails", async () => {
+            await seedUsers(db, alex);
+            await seedResultsExchange(db, makeResultsExchange({
+                exchangeId: "results-only",
+                organizer: alex._id,
+                createdAt: new Date("2024-12-02"),
+                isSecretSanta: true,
+                houses: [{name: "Family", members: ["Ann", "Bo"]}],
+                assignments: [{giver: "Ann", recipient: "Bo"}, {giver: "Bo", recipient: "Ann"}],
+            }));
+            await seedResultsExchange(db, makeResultsExchange({organizer: whitney._id, assignments: [{giver: "X", recipient: "Y"}]}));
+
+            const exchanges = await getBody(alex._id);
+
+            expect(exchanges).toEqual([{
+                exchangeId: "results-only",
+                createdAt: new Date("2024-12-02").toISOString(),
+                isSecretSanta: true,
+                isResultsOnly: true,
+                participantNames: ["Ann", "Bo"],
+                houses: [{name: "Family", members: ["Ann", "Bo"]}],
+                participants: [{name: "Ann"}, {name: "Bo"}],
+                isOrganizer: true,
+                results: [
+                    {giverName: "Ann", recipientName: "Bo"},
+                    {giverName: "Bo", recipientName: "Ann"},
+                ],
+            }]);
         });
 
         it("omits results for exchanges the user only participates in", async () => {

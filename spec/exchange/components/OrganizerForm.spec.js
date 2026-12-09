@@ -107,6 +107,22 @@ describe("OrganizerForm", () => {
       shouldSelect("#organizerFormContainer");
     });
 
+    it("lists the Secret Santa benefits of saving with your email", () => {
+      triggerSecretSantaAssign();
+
+      const gate = document.querySelector("#organizerFormContainer");
+      expect(gate.textContent).toContain("Saving it with your email lets you:");
+      expect(gate.textContent).toContain("help anyone who lost their email");
+    });
+
+    it("lists the Quick Match benefits when emailing results", () => {
+      triggerNonSecretSantaEmailResults();
+
+      const gate = document.querySelector("#organizerFormContainer");
+      expect(gate.textContent).toContain("See the results anytime in your dashboard");
+      expect(gate.textContent).not.toContain("wishlists");
+    });
+
     it("is removed on EXCHANGE_STARTED", () => {
       triggerSecretSantaAssign();
       shouldSelect("#organizerFormContainer");

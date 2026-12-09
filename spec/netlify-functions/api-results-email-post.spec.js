@@ -47,7 +47,7 @@ describe('api-results-email-post', () => {
     });
 
     afterEach(async () => {
-        await cleanCollections(db, 'users', 'exchanges', 'rateLimits');
+        await cleanCollections(db, 'users', 'exchanges', 'resultsExchanges', 'rateLimits');
     });
 
     afterAll(async () => {
@@ -127,6 +127,73 @@ describe('api-results-email-post', () => {
         expect(body.HtmlBody).toContain('Alex');
         expect(body.HtmlBody).toContain('Whitney');
         expect(body.HtmlBody).toContain('Hunter');
+    });
+
+    describe('saving the exchange for the organizer', () => {
+        const exchangeId = '55eacc44-5530-4d2b-92b7-19c375e70903';
+        const assignments = [
+            {giver: 'Alex', recipient: 'Whitney'},
+            {giver: 'Whitney', recipient: 'Hunter'},
+            {giver: 'Hunter', recipient: 'Alex'},
+        ];
+        const saveBody = {
+            exchangeId,
+            isSecretSanta: true,
+            houses: [{name: 'Family', members: ['Alex', 'Whitney']}],
+            assignments,
+        };
+
+        async function post(body = saveBody, userId = alex._id) {
+            return handler(buildEvent('POST', {body, headers: {cookie: await authCookie(userId)}}));
+        }
+
+        const savedDoc = () => db.collection('resultsExchanges').findOne({exchangeId});
+        const sentEmails = () => mockFetch.mock.calls.map(([, init]) => JSON.parse(init.body));
+
+        it('saves names, households and matches under the organizer', async () => {
+            const response = await post();
+
+            expect(response.statusCode).toBe(200);
+            const doc = await savedDoc();
+            expect(doc.organizer.equals(alex._id)).toBe(true);
+            expect(doc.isSecretSanta).toBe(true);
+            expect(doc.participants).toEqual(['Alex', 'Whitney', 'Hunter']);
+            expect(doc.houses).toEqual([{name: 'Family', members: ['Alex', 'Whitney']}]);
+            expect(doc.assignments).toEqual(assignments);
+            expect(doc.createdAt).toBeInstanceOf(Date);
+        });
+
+        it('sends one results email that includes the organizer note', async () => {
+            await post();
+
+            const emails = sentEmails();
+            expect(emails).toHaveLength(1);
+            expect(emails[0].HtmlBody).toContain('Whitney');
+            expect(emails[0].HtmlBody).toContain("weren't emailed");
+            expect(emails[0].HtmlBody).toContain('href="https://test.netlify.app/dashboard/organized"');
+            expect(emails[0].HtmlBody).not.toContain('only copy of your results');
+        });
+
+        it('does not duplicate or take over an exchange saved twice', async () => {
+            await post();
+            const response = await post(saveBody, otherUser._id);
+
+            expect(response.statusCode).toBe(200);
+            expect(await db.collection('resultsExchanges').countDocuments()).toBe(1);
+            expect((await savedDoc()).organizer.equals(alex._id)).toBe(true);
+        });
+
+        it('rejects a non-UUID exchangeId', async () => {
+            const response = await post({...saveBody, exchangeId: 'nope'});
+            expect(response.statusCode).toBe(400);
+        });
+
+        it('still only emails, without saving, when no exchangeId is sent', async () => {
+            await post({assignments});
+
+            expect(await db.collection('resultsExchanges').countDocuments()).toBe(0);
+            expect(sentEmails()[0].HtmlBody).toContain('only copy of your results');
+        });
     });
 
     it('returns 400 when assignments array exceeds 50 items', async () => {

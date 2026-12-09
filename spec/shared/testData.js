@@ -35,6 +35,19 @@ export function makeLinkExchange({exchangeId, organizer, createdAt, participants
     };
 }
 
+export function makeResultsExchange({exchangeId, organizer, createdAt, isSecretSanta, houses, assignments} = {}) {
+    const resolvedAssignments = assignments ?? [];
+    return {
+        exchangeId: exchangeId ?? crypto.randomUUID(),
+        organizer: organizer ?? new ObjectId(),
+        createdAt: createdAt ?? new Date(),
+        isSecretSanta: isSecretSanta ?? false,
+        houses: houses ?? [],
+        participants: resolvedAssignments.map(a => a.giver),
+        assignments: resolvedAssignments,
+    };
+}
+
 //endregion
 
 //region Shared Test Data
@@ -104,6 +117,10 @@ export function seedExchange(db, exchange) {
 
 export function seedLinkExchange(db, exchange) {
     return db.collection('linkExchanges').insertOne(exchange);
+}
+
+export function seedResultsExchange(db, exchange) {
+    return db.collection('resultsExchanges').insertOne(exchange);
 }
 
 export function findUser(db, query) {

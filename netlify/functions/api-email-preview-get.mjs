@@ -10,6 +10,27 @@ function listTemplates() {
         .map(f => f.replace('.mjs', ''));
 }
 
+function humanize(camelCase) {
+    return camelCase
+        .replace(/([A-Z])/g, ' $1')
+        .replace(/^./, s => s.toUpperCase())
+        .trim();
+}
+
+const loadTemplate = name => import(`../shared/emails/${name}.mjs`);
+
+// A template exporting `variants` ([{id, label}]) gets one preview entry per variant.
+async function listPreviews() {
+    const entries = await Promise.all(listTemplates().map(async template => {
+        const {variants} = await loadTemplate(template);
+        if (!variants) return [{template, label: humanize(template)}];
+        return variants.map(v => ({template, variant: v.id, label: `${humanize(template)}: ${v.label}`}));
+    }));
+    return entries.flat();
+}
+
+const badRequest = error => ({statusCode: 400, body: JSON.stringify({error})});
+
 export async function handler(event) {
     if (process.env.CONTEXT !== 'dev') {
         return {statusCode: 404, body: 'Not Found'};
@@ -18,25 +39,28 @@ export async function handler(event) {
         return {statusCode: 405, body: 'Method Not Allowed'};
     }
 
-    const templateName = event.queryStringParameters?.template;
+    const {template: templateName, variant} = event.queryStringParameters ?? {};
 
     if (!templateName) {
         return {
             statusCode: 200,
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(listTemplates()),
+            body: JSON.stringify(await listPreviews()),
         };
     }
 
-    const templates = listTemplates();
-    if (!templates.includes(templateName)) {
-        return {statusCode: 400, body: JSON.stringify({error: `Unknown template: ${templateName}`})};
+    if (!listTemplates().includes(templateName)) {
+        return badRequest(`Unknown template: ${templateName}`);
+    }
+
+    const module = await loadTemplate(templateName);
+    if (variant && !module.variants?.some(v => v.id === variant)) {
+        return badRequest(`Unknown variant: ${variant}`);
     }
 
     try {
-        const module = await import(`../shared/emails/${templateName}.mjs`);
         const db = await getDb();
-        const data = await module.getData(db);
+        const data = await module.getData(db, variant);
         const html = module.render(data);
 
         return {

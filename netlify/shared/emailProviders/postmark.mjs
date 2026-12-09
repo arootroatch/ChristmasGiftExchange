@@ -7,6 +7,7 @@ const templateModules = {
     "contact-info": () => import("../emails/contactInfo.mjs"),
     "error-alert": () => import("../emails/errorAlert.mjs"),
     "verification-code": () => import("../emails/verificationCode.mjs"),
+    "organizer-guide": () => import("../emails/organizerGuide.mjs"),
 };
 
 sendNotificationEmail.defmethod("postmark", async (templateName, to, subject, parameters) => {

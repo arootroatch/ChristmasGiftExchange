@@ -34,6 +34,13 @@ describe('resultsSummary', () => {
             expect(html).toContain('only copy of your results');
         });
 
+        it('includes the organizer note instead of the only-copy warning when saved', () => {
+            const html = render({name: 'Alex', assignments, organizerGuide: {mode: 'results-only', dashboardUrl: 'https://example.com/dashboard/organized'}});
+            expect(html).not.toContain('only copy of your results');
+            expect(html).toContain("weren't emailed");
+            expect(html).toContain('href="https://example.com/dashboard/organized"');
+        });
+
         it('includes shared layout footer', () => {
             const html = render({name: 'Alex', assignments});
             expect(html).toContain('Happy gift giving!');

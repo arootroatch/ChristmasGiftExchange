@@ -79,8 +79,10 @@ function recipientTemplate(result) {
 }
 
 function rowTemplate(exchange, result) {
-  const blurRecipient = (exchange.isSecretSanta || exchange.isLinkMode) && result.hasDrawn !== false;
-  const showEmails = !exchange.isLinkMode;
+  // Results-only exchanges were emailed in full to the organizer, so there's no surprise left to protect.
+  const isSecret = exchange.isLinkMode || (exchange.isSecretSanta && !exchange.isResultsOnly);
+  const blurRecipient = isSecret && result.hasDrawn !== false;
+  const showEmails = !exchange.isLinkMode && !exchange.isResultsOnly;
   const giverEmail = showEmails
     ? `<span class="${styles.email}">${escape(result.giverEmail)}</span>`
     : '';

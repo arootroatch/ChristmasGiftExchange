@@ -168,6 +168,19 @@ describe('OrganizedSection', () => {
     expect(section().querySelector('input[readonly]')).toBeNull();
   });
 
+  it('results-only: shows names without emails or blur, since the organizer was emailed every match', async () => {
+    await renderWith([{
+      exchangeId: 'r', createdAt: '2024-12-01T00:00:00Z', isSecretSanta: true, isResultsOnly: true, isOrganizer: true,
+      results: [{giverName: 'Ann', recipientName: 'Bo'}, {giverName: 'Bo', recipientName: 'Ann'}],
+    }]);
+
+    const texts = [...rows()].map(r => r.textContent.replace(/\s+/g, ' ').trim());
+    expect(texts).toEqual(['Ann → Bo', 'Bo → Ann']);
+    expect(section().querySelectorAll(`.${styles.email}`)).toHaveLength(0);
+    expect(section().querySelectorAll(`.${styles.blurred}`)).toHaveLength(0);
+    expect(section().querySelector('input[readonly]')).toBeNull();
+  });
+
   it('escapes names and emails', async () => {
     await renderWith([secretSanta({
       results: [{giverName: '<b>x</b>', giverEmail: '<b>e</b>@test.com', recipientName: '<b>y</b>', recipientEmail: '<b>r</b>@test.com', recipientIsYou: false}],
