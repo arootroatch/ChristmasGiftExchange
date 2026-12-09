@@ -1,6 +1,7 @@
 import {layout} from './layout.mjs';
 import {escapeHtml} from './escapeHtml.mjs';
 import {organizerGuideRows} from './organizerGuide.mjs';
+import {absoluteUrl, dashboardOrganizedPath} from '../links.mjs';
 
 const onlyCopyWarning = `
     <tr>
@@ -39,7 +40,13 @@ export function render({name, assignments, organizerGuide}) {
     ${organizerGuide ? organizerGuideRows(organizerGuide) : onlyCopyWarning}`);
 }
 
-export async function getData(db) {
+// Dev email preview: saved to the organizer's dashboard ("Send Me") vs. the legacy unsaved email.
+export const variants = [
+    {id: 'saved', label: 'Saved (Organizer Note)'},
+    {id: 'unsaved', label: 'Not Saved'},
+];
+
+export async function getData(db, variant = 'saved') {
     const exchange = await db.collection('exchanges').findOne();
     const usersCol = db.collection('users');
 
@@ -53,5 +60,9 @@ export async function getData(db) {
 
     const firstParticipant = await usersCol.findOne({_id: exchange.participants[0]});
 
-    return {name: firstParticipant.name, assignments};
+    return {
+        name: firstParticipant.name,
+        assignments,
+        ...(variant === 'saved' && {organizerGuide: {mode: 'results-only', dashboardUrl: absoluteUrl(dashboardOrganizedPath())}}),
+    };
 }

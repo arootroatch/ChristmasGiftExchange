@@ -107,13 +107,20 @@ export function render({name, mode, participantCount, dashboardUrl, drawUrl}) {
     ${organizerGuideRows({mode, dashboardUrl, drawUrl})}`);
 }
 
-export async function getData(db) {
+// Dev email preview: one entry per mode (results-only is previewed through resultsSummary).
+export const variants = [
+    {id: 'secret-santa', label: 'Secret Santa'},
+    {id: 'quick-match', label: 'Quick Match'},
+    {id: 'link', label: 'Names from a Hat'},
+];
+
+export async function getData(db, mode = 'link') {
     const user = await db.collection('users').findOne();
     return {
         name: user.name,
-        mode: 'link',
+        mode,
         participantCount: 8,
         dashboardUrl: absoluteUrl(dashboardOrganizedPath()),
-        drawUrl: absoluteUrl(drawPath('00000000-0000-0000-0000-000000000000')),
+        ...(mode === 'link' && {drawUrl: absoluteUrl(drawPath('00000000-0000-0000-0000-000000000000'))}),
     };
 }
