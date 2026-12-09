@@ -24,6 +24,6 @@ export async function sendOrganizerGuide({user, mode, participantCount, exchange
             organizerGuideParams({user, mode, participantCount, exchangeId}),
         );
     } catch (error) {
-        logger.error("Organizer guide email failed", {exchangeId, mode, error: error.message});
+        await logger.error("Organizer guide email failed", {exchangeId, mode, error: error.message});
     }
 }

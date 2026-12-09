@@ -229,6 +229,18 @@ describe("getOptionalUser", () => {
         const result = await getOptionalUser({headers: {cookie: `session=${jwt}`}});
         expect(result.name).toBe("Test");
     });
+
+    it("propagates a database failure instead of treating the user as signed out", async () => {
+        const user = makeUser({name: "Test", email: "test@test.com"});
+        const jwt = await signSession(user._id.toString());
+        const dbMod = await import("../../netlify/shared/db.mjs");
+        const spy = vi.spyOn(dbMod, "getUsersCollection").mockRejectedValueOnce(new Error("DB unavailable"));
+        try {
+            await expect(getOptionalUser({headers: {cookie: `session=${jwt}`}})).rejects.toThrow("DB unavailable");
+        } finally {
+            spy.mockRestore();
+        }
+    });
 });
 
 describe("getOptionalUser with view-as", () => {

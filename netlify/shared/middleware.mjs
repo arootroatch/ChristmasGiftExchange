@@ -1,6 +1,6 @@
 import {methodNotAllowed, serverError, unauthorized, forbidden} from "./responses.mjs";
 import {isAdminEmail} from "./email.mjs";
-import {sendNotificationEmail, setRequestOrigin} from "./giverNotification.mjs";
+import {setRequestOrigin} from "./giverNotification.mjs";
 import {checkRateLimit} from "./rateLimit.mjs";
 import {getSessionUser} from "./sessionUser.mjs";
 import {resolveViewAs} from "./viewAs.mjs";
@@ -71,15 +71,12 @@ export async function requireAuth(event) {
     return null;
 }
 
+// Missing or invalid sessions resolve to null; real failures (e.g. the DB) propagate to apiHandler.
 export async function getOptionalUser(event) {
-    try {
-        const viewAs = await resolveViewAs(event);
-        if (viewAs) return viewAs.target;
-        const {user} = await getSessionUser(event);
-        return user ?? null;
-    } catch {
-        return null;
-    }
+    const viewAs = await resolveViewAs(event);
+    if (viewAs) return viewAs.target;
+    const {user} = await getSessionUser(event);
+    return user ?? null;
 }
 
 function extractClientIp(event) {
@@ -96,22 +93,10 @@ async function applyRateLimit(event, rateLimitConfig) {
 }
 
 async function reportError(event, error) {
-    logger.error("Unhandled error in API handler", {
+    await logger.error("Unhandled error in API handler", {
         endpoint: requestEndpoint(event),
         stack: error.stack || error.message,
     });
-    try {
-        await sendNotificationEmail(
-            "error-alert",
-            "alex@gift-exchange-generator.com",
-            `Server Error: ${error.message}`,
-            {
-                endpoint: requestEndpoint(event),
-                timestamp: new Date().toISOString(),
-                stackTrace: error.stack || error.message,
-            }
-        );
-    } catch {}
 }
 
 export function apiHandler(method, fn, {auth = false, admin = false, allowDuringViewAs = false, ...rateLimitConfig} = {}) {

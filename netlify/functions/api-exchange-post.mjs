@@ -130,7 +130,7 @@ export const handler = apiHandler("POST", async (event) => {
         userByEmail[p.email] = userMap[p.name];
     });
 
-    const {emailsFailed} = await sendBatchEmails(data.participants, data.assignments, userByEmail, data.exchangeId);
+    const {emailsFailed, failures} = await sendBatchEmails(data.participants, data.assignments, userByEmail, data.exchangeId);
     await sendOrganizerGuide({
         user: event.user,
         mode: data.isSecretSanta ? "secret-santa" : "quick-match",
@@ -140,7 +140,7 @@ export const handler = apiHandler("POST", async (event) => {
 
     logger.info("Exchange created", {endpoint: requestEndpoint(event), ip: event.ip, exchangeId: data.exchangeId, participantCount: data.participants.length});
     if (emailsFailed.length > 0) {
-        logger.error("Exchange email send failures", {endpoint: requestEndpoint(event), ip: event.ip, exchangeId: data.exchangeId, emailsFailed});
+        await logger.error("Exchange email send failures", {endpoint: requestEndpoint(event), ip: event.ip, exchangeId: data.exchangeId, emailsFailed: failures});
     }
 
     return ok({...buildResponse(data.exchangeId, data.participants), emailsFailed});

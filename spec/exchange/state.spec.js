@@ -322,6 +322,17 @@ describe('state helper functions', () => {
       ]);
     });
 
+    it('gives each new draw its own exchangeId so a re-generate is never saved under the old one', () => {
+      installParticipantNames("Alex", "Whitney", "Hunter");
+      assignRecipients(["Whitney", "Hunter", "Alex"]);
+      const firstDrawId = getState().exchangeId;
+
+      assignRecipients(["Hunter", "Alex", "Whitney"]);
+
+      expect(getState().exchangeId).not.toBe(firstDrawId);
+      expect(getState().exchangeId).toMatch(/^[0-9a-f-]{36}$/);
+    });
+
     it('emits RECIPIENTS_ASSIGNED event with assignments', () => {
       const spy = vi.fn();
       const unsubscribe = stateEvents.on(Events.RECIPIENTS_ASSIGNED, spy);

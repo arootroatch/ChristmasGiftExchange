@@ -2,7 +2,7 @@ import {z} from "zod";
 import {emailInputSchema} from "../shared/email.mjs";
 import {apiHandler, validateBody, requestEndpoint} from "../shared/middleware.mjs";
 import {ok, badRequest, forbidden, notFound} from "../shared/responses.mjs";
-import {sendNotificationEmail, sendBatchEmails} from "../shared/giverNotification.mjs";
+import {sendBatchEmails} from "../shared/giverNotification.mjs";
 import {getUsersCollection, getExchangesCollection} from "../shared/db.mjs";
 import {logger} from "../shared/logger.mjs";
 
@@ -45,23 +45,6 @@ function buildSendResult(total, emailsFailed) {
     return {sent: total - emailsFailed.length, total, emailsFailed};
 }
 
-async function alertEmailFailures(emailsFailed, assignments) {
-    try {
-        await sendNotificationEmail(
-            "error-alert",
-            "alex@gift-exchange-generator.com",
-            "Gift Exchange - Email Send Failures",
-            {
-                endpoint: "api-giver-retry-post",
-                timestamp: new Date().toISOString(),
-                stackTrace: `Failed to send emails to:\n${emailsFailed.join('\n')}\n\nAssignments: ${JSON.stringify(assignments, null, 2)}`,
-            }
-        );
-    } catch (err) {
-        logger.error("Failed to send error-alert email", {err: err.message});
-    }
-}
-
 async function fetchExchangeAsOrganizer(exchangeId, user) {
     const exchangesCol = await getExchangesCollection();
     const exchange = await exchangesCol.findOne({exchangeId});
@@ -96,13 +79,12 @@ export const handler = apiHandler("POST", async (event) => {
     if (filterError) return filterError;
 
     const userByEmail = Object.fromEntries(participantUsers.map(u => [u.email, u]));
-    const {emailsFailed} = await sendBatchEmails(participants, assignments, userByEmail, data.exchangeId);
+    const {emailsFailed, failures} = await sendBatchEmails(participants, assignments, userByEmail, data.exchangeId);
 
     logger.info("Giver retry initiated", {endpoint: requestEndpoint(event), ip: event.ip, exchangeId: data.exchangeId, sent: assignments.length - emailsFailed.length});
 
     if (emailsFailed.length > 0) {
-        logger.error("Giver retry email failures", {endpoint: requestEndpoint(event), ip: event.ip, exchangeId: data.exchangeId, emailsFailed});
-        await alertEmailFailures(emailsFailed, assignments);
+        await logger.error("Giver retry email failures", {endpoint: requestEndpoint(event), ip: event.ip, exchangeId: data.exchangeId, emailsFailed: failures});
     }
 
     return ok(buildSendResult(assignments.length, emailsFailed));

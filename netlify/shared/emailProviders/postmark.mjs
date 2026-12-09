@@ -1,4 +1,5 @@
 import {sendNotificationEmail, sendBatchNotificationEmails} from "../emailDispatch.mjs";
+import {toBatchResult} from "./batchResults.mjs";
 
 const templateModules = {
     "secret-santa": () => import("../emails/secretSanta.mjs"),
@@ -66,10 +67,5 @@ sendBatchNotificationEmails.defmethod("postmark", async (messages) => {
         throw new Error(`Batch email send failed (${response.status}): ${body}`);
     }
 
-    const results = await response.json();
-    const emailsFailed = results
-        .filter(r => r.ErrorCode !== 0)
-        .map(r => r.To);
-
-    return {emailsFailed};
+    return toBatchResult(messages, await response.json());
 });

@@ -15,10 +15,53 @@ describe("logger", () => {
 
     beforeEach(async () => {
         await setLogLevel("debug");
+        process.env.CONTEXT = "production";
+        process.env.POSTMARK_SERVER_TOKEN = "test-postmark-token";
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok: true}));
     });
 
     afterEach(async () => {
+        vi.unstubAllGlobals();
+        delete process.env.CONTEXT;
+        delete process.env.POSTMARK_SERVER_TOKEN;
         await cleanCollections(db, "logs", "settings");
+    });
+
+    const alertEmails = () => fetch.mock.calls
+        .filter(([url]) => url === "https://api.postmarkapp.com/email")
+        .map(([, init]) => JSON.parse(init.body));
+
+    describe("error alerts", () => {
+        it("emails the admin an alert naming the error and its details", async () => {
+            await logger.error("Exchange email send failures", {endpoint: "POST /api/exchange", exchangeId: "ex-1"});
+
+            const [email] = alertEmails();
+            expect(alertEmails()).toHaveLength(1);
+            expect(email.To).toBe("alex@gift-exchange-generator.com");
+            expect(email.Subject).toBe("Gift Exchange error: Exchange email send failures");
+            expect(email.HtmlBody).toContain("POST /api/exchange");
+            expect(email.HtmlBody).toContain("ex-1");
+        });
+
+        it("does not email alerts for warnings", async () => {
+            vi.spyOn(console, "warn").mockImplementation(() => {});
+            await logger.warn("Rate limit exceeded");
+            expect(alertEmails()).toHaveLength(0);
+        });
+
+        it("records a failed alert send as an error log without alerting again", async () => {
+            fetch.mockResolvedValue({ok: false, status: 500, text: async () => "boom"});
+
+            await logger.error("Something broke");
+
+            expect(alertEmails()).toHaveLength(1);
+            const doc = await db.collection("logs").findOne({message: "Failed to send error-alert email"});
+            expect(doc.level).toBe("error");
+            expect(doc.metadata).toEqual(expect.objectContaining({
+                alertFor: "Something broke",
+                error: expect.stringContaining("500"),
+            }));
+        });
     });
 
     afterAll(async () => {
@@ -78,6 +121,19 @@ describe("logger", () => {
         const mod = await import("../../netlify/shared/db.mjs");
         const spy = vi.spyOn(mod, 'getLogsCollection').mockRejectedValueOnce(new Error("DB unavailable"));
         await expect(logger.warn("Should not throw")).resolves.not.toThrow();
+        spy.mockRestore();
+        warnSpy.mockRestore();
+    });
+
+    it("reports a failed DB write to console.error instead of hiding it", async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const mod = await import("../../netlify/shared/db.mjs");
+        const spy = vi.spyOn(mod, 'getLogsCollection').mockRejectedValueOnce(new Error("DB unavailable"));
+        await logger.warn("Lost log");
+        expect(mongo.consoleErrorSpy).toHaveBeenCalledWith("Failed to persist log", expect.objectContaining({
+            message: "Lost log",
+            error: "DB unavailable",
+        }));
         spy.mockRestore();
         warnSpy.mockRestore();
     });

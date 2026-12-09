@@ -59,10 +59,10 @@ describe('api-giver-retry-post', () => {
         mockFetch.mockResolvedValueOnce({
             ok: true,
             json: () => Promise.resolve(
-                emails.map(e => ({
-                    ErrorCode: failedEmails.includes(e) ? 406 : 0,
-                    To: e,
-                }))
+                // Real Postmark shape: failed entries carry no To
+                emails.map(e => failedEmails.includes(e)
+                    ? {ErrorCode: 406, Message: 'Inactive recipient'}
+                    : {ErrorCode: 0, To: e})
             ),
         });
     }
@@ -163,12 +163,11 @@ describe('api-giver-retry-post', () => {
         expect(responseBody.emailsFailed).toEqual([]);
     });
 
-    it('counts partial failures and sends error-alert', async () => {
+    it('counts partial failures and leaves alerting to logger.error', async () => {
         mockBatchResponse(
             ['alex@test.com', 'whitney@test.com', 'hunter@test.com'],
             ['whitney@test.com']
         );
-        mockFetch.mockResolvedValueOnce({ok: true}); // error-alert
 
         const event = buildEvent('POST', {body: {exchangeId: exchange.exchangeId}, headers: {cookie: await authCookie(alex._id)}});
         const response = await handler(event);
@@ -177,11 +176,7 @@ describe('api-giver-retry-post', () => {
         expect(responseBody.sent).toBe(2);
         expect(responseBody.total).toBe(3);
         expect(responseBody.emailsFailed).toEqual(['whitney@test.com']);
-
-        expect(mockFetch).toHaveBeenCalledTimes(2);
-        const errorAlertBody = JSON.parse(mockFetch.mock.calls[1][1].body);
-        expect(errorAlertBody.HtmlBody).toContain('api-giver-retry-post');
-        expect(errorAlertBody.HtmlBody).toContain('whitney@test.com');
+        expect(mockFetch).toHaveBeenCalledTimes(1); // the batch only; no direct error-alert
     });
 
     it('sends email without token-based URLs', async () => {
@@ -206,9 +201,10 @@ describe('api-giver-retry-post', () => {
             ['alex@test.com', 'whitney@test.com', 'hunter@test.com'],
             ['whitney@test.com']
         );
-        mockFetch.mockResolvedValueOnce({ok: true});
         const event = buildEvent('POST', {body: {exchangeId: exchange.exchangeId}, headers: {cookie: await authCookie(alex._id)}});
         await handler(event);
-        expect(vi.mocked(logger.error)).toHaveBeenCalledWith('Giver retry email failures', expect.objectContaining({emailsFailed: ['whitney@test.com']}));
+        expect(vi.mocked(logger.error)).toHaveBeenCalledWith('Giver retry email failures', expect.objectContaining({
+            emailsFailed: [{email: 'whitney@test.com', errorCode: 406, message: 'Inactive recipient'}],
+        }));
     });
 });

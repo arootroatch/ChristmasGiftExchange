@@ -331,6 +331,43 @@ describe('api-exchange-post', () => {
         expect(body.emailsFailed).toEqual([]);
     });
 
+    describe('when Postmark rejects some giver emails', () => {
+        // Real Postmark batch shape: failed entries omit To, results are in request order.
+        function mockWhitneyRejected() {
+            mockFetch.mockImplementation(async (url) => url === 'https://api.postmarkapp.com/email/batch'
+                ? {ok: true, json: async () => [
+                    {ErrorCode: 0, To: 'alex@test.com'},
+                    {ErrorCode: 406, Message: 'Inactive recipient'},
+                    {ErrorCode: 0, To: 'hunter@test.com'},
+                ]}
+                : {ok: true, json: async () => []});
+        }
+
+        async function postWithRejection() {
+            mockWhitneyRejected();
+            try {
+                const cookie = await authCookie(await insertOrganizer());
+                return await handler(buildEvent('POST', {body: exchangePayload, path: postPath, headers: {cookie}}));
+            } finally {
+                mockFetch.mockReset();
+                mockFetch.mockResolvedValue({ok: true, json: () => Promise.resolve([])});
+            }
+        }
+
+        it('returns the rejected addresses in emailsFailed', async () => {
+            const response = await postWithRejection();
+            expect(JSON.parse(response.body).emailsFailed).toEqual(['whitney@test.com']);
+        });
+
+        it('logs each rejected address with the Postmark reason', async () => {
+            await postWithRejection();
+            expect(vi.mocked(logger.error)).toHaveBeenCalledWith('Exchange email send failures', expect.objectContaining({
+                exchangeId: 'test-exchange-123',
+                emailsFailed: [{email: 'whitney@test.com', errorCode: 406, message: 'Inactive recipient'}],
+            }));
+        });
+    });
+
     describe('organizer guide email', () => {
         const guideEmails = () => mockFetch.mock.calls
             .filter(([url]) => url === 'https://api.postmarkapp.com/email')

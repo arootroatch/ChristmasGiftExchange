@@ -125,17 +125,31 @@ describe('postmark email provider', () => {
             expect(result.emailsFailed).toEqual([]);
         });
 
-        it('returns failed emails when some have non-zero ErrorCode', async () => {
+        // Postmark omits To on failed batch entries; results are in the same order as the request.
+        function mockBatchWithFailedSecondMessage() {
             fetch.mockResolvedValueOnce({
                 ok: true,
                 json: () => Promise.resolve([
-                    {ErrorCode: 0, To: 'alex@test.com'},
-                    {ErrorCode: 406, To: 'whitney@test.com', Message: 'Inactive recipient'},
+                    {ErrorCode: 0, To: 'alex@test.com', MessageID: 'abc'},
+                    {ErrorCode: 406, Message: 'You tried to send to recipient(s) that have been marked as inactive.'},
                 ]),
             });
+        }
 
+        it('returns failed emails by request position when Postmark omits To', async () => {
+            mockBatchWithFailedSecondMessage();
             const result = await sendBatchNotificationEmails(messages);
             expect(result.emailsFailed).toEqual(['whitney@test.com']);
+        });
+
+        it('returns the Postmark error code and message for each failure', async () => {
+            mockBatchWithFailedSecondMessage();
+            const result = await sendBatchNotificationEmails(messages);
+            expect(result.failures).toEqual([{
+                email: 'whitney@test.com',
+                errorCode: 406,
+                message: 'You tried to send to recipient(s) that have been marked as inactive.',
+            }]);
         });
 
         it('throws when Postmark returns non-OK HTTP response', async () => {
