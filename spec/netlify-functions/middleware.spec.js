@@ -38,19 +38,10 @@ describe("apiHandler", () => {
         expect(JSON.parse(result.body).error).toBe("Something went wrong");
     });
 
-    it("sends error notification email on unhandled exception", async () => {
-        const error = new Error("db exploded");
-        const handler = apiHandler("GET", () => { throw error; });
+    it("leaves alerting to logger.error instead of emailing directly (no duplicate alerts)", async () => {
+        const handler = apiHandler("GET", () => { throw new Error("db exploded"); });
         await handler({httpMethod: "GET", path: "/api/test"});
-        expect(sendNotificationEmail).toHaveBeenCalledWith(
-            "error-alert",
-            "alex@gift-exchange-generator.com",
-            "Server Error: db exploded",
-            expect.objectContaining({
-                endpoint: "GET /api/test",
-                stackTrace: expect.stringContaining("db exploded"),
-            })
-        );
+        expect(sendNotificationEmail).not.toHaveBeenCalled();
     });
 
     it("logs warn when rate limit is exceeded", async () => {

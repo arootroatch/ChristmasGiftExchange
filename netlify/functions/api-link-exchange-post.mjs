@@ -1,9 +1,11 @@
 import {getLinkExchangesCollection} from "../shared/db.mjs";
 import {apiHandler, validateBody, requestEndpoint, getOptionalUser} from "../shared/middleware.mjs";
-import {badRequest, ok} from "../shared/responses.mjs";
+import {badRequest, error as errorResponse, ok} from "../shared/responses.mjs";
 import {logger} from "../shared/logger.mjs";
 import {sendOrganizerGuide} from "../shared/organizerNotification.mjs";
 import {z} from "zod";
+
+const DUPLICATE_KEY = 11000;
 
 const houseInputSchema = z.object({
     id: z.string().optional(),
@@ -41,12 +43,27 @@ const linkExchangePostRequestSchema = z.object({
 }).check(validateUniqueNames)
   .check(validateRecipientsExist);
 
+// A resubmit (e.g. after a lost response) carries the same draw; treat it as already done.
+function isSameDraw(existing, data) {
+    const pairs = participants => JSON.stringify(participants.map(p => [p.name, p.recipient]));
+    return pairs(existing.participants) === pairs(data.participants);
+}
+
+function resubmitResponse(existing, data) {
+    return isSameDraw(existing, data)
+        ? ok({exchangeId: data.exchangeId})
+        : errorResponse(409, "This exchange was already saved with a different draw. Please start a new exchange.");
+}
+
 export const handler = apiHandler("POST", async (event) => {
     const {data, error} = validateBody(linkExchangePostRequestSchema, event);
     if (error) return badRequest(error);
 
-    const organizer = data.saveForOrganizer ? await getOptionalUser(event) : null;
     const linkExchangesCol = await getLinkExchangesCollection();
+    const existing = await linkExchangesCol.findOne({exchangeId: data.exchangeId});
+    if (existing) return resubmitResponse(existing, data);
+
+    const organizer = data.saveForOrganizer ? await getOptionalUser(event) : null;
 
     const doc = {
         exchangeId: data.exchangeId,
@@ -55,7 +72,13 @@ export const handler = apiHandler("POST", async (event) => {
         participants: data.participants.map(p => ({name: p.name, recipient: p.recipient, hasDrawn: false})),
         ...(organizer && {organizer: organizer._id}),
     };
-    await linkExchangesCol.insertOne(doc);
+    try {
+        await linkExchangesCol.insertOne(doc);
+    } catch (insertError) {
+        if (insertError.code !== DUPLICATE_KEY) throw insertError;
+        // A concurrent identical request inserted between our check and our insert.
+        return resubmitResponse(await linkExchangesCol.findOne({exchangeId: data.exchangeId}), data);
+    }
 
     if (organizer) {
         await sendOrganizerGuide({user: organizer, mode: "link", participantCount: data.participants.length, exchangeId: data.exchangeId});

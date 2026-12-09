@@ -1,0 +1,8 @@
+// Postmark's /email/batch responds with one result per message, in request order.
+// Failed entries omit To, so addresses must come from the request by position.
+export function toBatchResult(messages, results) {
+    const failures = results
+        .map((r, i) => ({email: messages[i].to, errorCode: r.ErrorCode, message: r.Message}))
+        .filter(f => f.errorCode !== 0);
+    return {emailsFailed: failures.map(f => f.email), failures};
+}

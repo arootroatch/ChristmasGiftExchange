@@ -1,4 +1,5 @@
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
+import {Collection} from 'mongodb';
 import {setupMongo, teardownMongo, cleanCollections} from '../shared/mongoSetup.js';
 import {makeUser, seedUsers} from '../shared/testData.js';
 import {authCookie, viewAsCookie, buildEvent} from '../shared/specHelper.js';
@@ -136,6 +137,47 @@ describe('api-link-exchange-post', () => {
 
             expect((await findDoc()).organizer).toBeUndefined();
             expect(guideEmails()).toHaveLength(0);
+        });
+    });
+
+    describe('resubmitting an exchangeId that is already saved', () => {
+        // e.g. the first response was lost and the organizer clicked again
+        it('returns 200 for the same draw and keeps a single document', async () => {
+            await handler(buildEvent('POST', {body: payload, path: postPath}));
+            const response = await handler(buildEvent('POST', {body: payload, path: postPath}));
+
+            expect(response.statusCode).toBe(200);
+            expect(JSON.parse(response.body).exchangeId).toBe(validExchangeId);
+            expect(await db.collection('linkExchanges').countDocuments()).toBe(1);
+        });
+
+        it('returns 200 when a concurrent identical request wins the insert race', async () => {
+            await db.collection('linkExchanges').createIndex({exchangeId: 1}, {unique: true});
+            try {
+                await handler(buildEvent('POST', {body: payload, path: postPath}));
+                // The racing request's existence check ran before the first insert landed
+                const findSpy = vi.spyOn(Collection.prototype, 'findOne').mockResolvedValueOnce(null);
+                const response = await handler(buildEvent('POST', {body: payload, path: postPath}));
+                findSpy.mockRestore();
+
+                expect(response.statusCode).toBe(200);
+                expect(await db.collection('linkExchanges').countDocuments()).toBe(1);
+            } finally {
+                await db.collection('linkExchanges').dropIndex('exchangeId_1');
+            }
+        });
+
+        it('returns 409 and keeps the saved draw when the participants differ', async () => {
+            await handler(buildEvent('POST', {body: payload, path: postPath}));
+            const differentDraw = {...payload, participants: [
+                {name: 'Alex', recipient: 'Hunter'},
+                {name: 'Hunter', recipient: 'Alex'},
+            ]};
+            const response = await handler(buildEvent('POST', {body: differentDraw, path: postPath}));
+
+            expect(response.statusCode).toBe(409);
+            const doc = await db.collection('linkExchanges').findOne({exchangeId: validExchangeId});
+            expect(doc.participants.map(p => p.name)).toEqual(['Alex', 'Whitney']);
         });
     });
 

@@ -144,6 +144,8 @@ export function getHousesForGeneration() {
 }
 
 export function assignRecipients(recipientNames) {
+  // Each draw is a distinct exchange; reusing the id would collide with a draw that was already saved.
+  state.exchangeId = crypto.randomUUID();
   state.assignments = recipientNames.map((recipient, index) => ({
     giver: state.participants[index].name,
     recipient

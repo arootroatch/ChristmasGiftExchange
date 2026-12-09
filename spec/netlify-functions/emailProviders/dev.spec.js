@@ -59,6 +59,21 @@ describe('dev email provider', () => {
 
             expect(result.emailsFailed).toEqual(['alex@fail.test', 'hunter@fail.test']);
         });
+
+        it('reports @fail.test failures the way Postmark does, with an inactive-recipient reason', async () => {
+            const messages = [
+                {to: 'whitney@test.com', templateName: 'secret-santa', subject: 'Test', parameters: {}},
+                {to: 'hunter@fail.test', templateName: 'secret-santa', subject: 'Test', parameters: {}},
+            ];
+
+            const result = await sendBatchNotificationEmails(messages);
+
+            expect(result.failures).toEqual([{
+                email: 'hunter@fail.test',
+                errorCode: 406,
+                message: expect.stringContaining('inactive'),
+            }]);
+        });
     });
 
     describe('sendNotificationEmail', () => {

@@ -1,15 +1,10 @@
 import {getLogsCollection} from "./db.mjs";
 import {getLogLevel} from "./settings.mjs";
+import {sendErrorAlert} from "./errorAlert.mjs";
 
 const LEVEL_ORDER = {debug: 0, info: 1, warn: 2, error: 3};
 
-async function log(level, message, {endpoint, ip, ...metadata} = {}) {
-    const threshold = await getLogLevel();
-    if (LEVEL_ORDER[level] < LEVEL_ORDER[threshold]) return;
-
-    const consoleFn = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;
-    const hasExtra = Object.keys(metadata).length > 0 || endpoint != null || ip != null;
-    consoleFn(message, ...(hasExtra ? [{endpoint, ip, ...metadata}] : []));
+async function persist(level, message, endpoint, ip, metadata) {
     try {
         const col = await getLogsCollection();
         await col.insertOne({
@@ -20,9 +15,31 @@ async function log(level, message, {endpoint, ip, ...metadata} = {}) {
             metadata,
             timestamp: new Date(),
         });
-    } catch {
-        // logging must never crash the app
+    } catch (error) {
+        // Logging must never crash the app, but a lost log must still be visible somewhere.
+        console.error("Failed to persist log", {message, error: error.message});
     }
+}
+
+async function alertAdmin(message, details) {
+    try {
+        await sendErrorAlert(message, details);
+    } catch (error) {
+        // alert: false — a failing alert must not try to alert about itself.
+        await log("error", "Failed to send error-alert email", {alertFor: message, error: error.message}, {alert: false});
+    }
+}
+
+async function log(level, message, {endpoint, ip, ...metadata} = {}, {alert = true} = {}) {
+    const threshold = await getLogLevel();
+    if (LEVEL_ORDER[level] < LEVEL_ORDER[threshold]) return;
+
+    const consoleFn = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;
+    const hasExtra = Object.keys(metadata).length > 0 || endpoint != null || ip != null;
+    consoleFn(message, ...(hasExtra ? [{endpoint, ip, ...metadata}] : []));
+    await persist(level, message, endpoint, ip, metadata);
+
+    if (level === "error" && alert) await alertAdmin(message, {endpoint, ...metadata});
 }
 
 export const logger = {
