@@ -1,6 +1,16 @@
 import {sendNotificationEmail, sendBatchNotificationEmails} from "../emailDispatch.mjs";
 import {toBatchResult} from "./batchResults.mjs";
 
+const INACTIVE_RECIPIENT = 406;
+
+function isInactiveRecipient(responseBody) {
+    try {
+        return JSON.parse(responseBody).ErrorCode === INACTIVE_RECIPIENT;
+    } catch {
+        return false;
+    }
+}
+
 const templateModules = {
     "secret-santa": () => import("../emails/secretSanta.mjs"),
     "results-summary": () => import("../emails/resultsSummary.mjs"),
@@ -37,7 +47,9 @@ sendNotificationEmail.defmethod("postmark", async (templateName, to, subject, pa
 
     if (!response.ok) {
         const body = await response.text();
-        throw new Error(`Email send failed (${response.status}): ${templateName} to ${to} — ${body}`);
+        const error = new Error(`Email send failed (${response.status}): ${templateName} to ${to} — ${body}`);
+        error.inactiveRecipient = isInactiveRecipient(body);
+        throw error;
     }
 });
 

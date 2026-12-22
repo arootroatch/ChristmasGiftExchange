@@ -8,6 +8,7 @@ description: Backend architecture for Netlify serverless functions + MongoDB —
 ## Shared Modules (`netlify/shared/`)
 
 - **middleware.mjs** — `apiHandler(method, fn, rateLimitConfig?)` wraps handlers with method check, origin validation, optional rate limiting, error alerting + try/catch; `validateBody(schema, event)` parses request body against Zod schema; `requireAuth(event)` verifies JWT session cookie and attaches `event.user`
+- **errorContext.mjs** — `buildErrorContext(event, error)` gathers request details for error alerts and logs, redacting sensitive fields. Add any new sensitive body field to its redaction lists
 - **responses.mjs** — HTTP response helpers: `ok()`, `okWithHeaders()`, `badRequest()`, `unauthorized()`, `forbidden()`, `notFound()`, `serverError()`, `tooManyRequests()`, `methodNotAllowed()`
 - **jwt.mjs** — `signSession(userId)` creates signed JWT; `verifySession(token)` validates it; `buildSessionCookie(jwt)` / `clearSessionCookie()` build Set-Cookie header values; `parseCookies(cookieHeader)` parses cookie string to object
 - **authCodes.mjs** — `generateAndStoreCode(email)` creates 8-digit HMAC-hashed verification code in MongoDB (10min TTL, 5 attempt limit); `verifyCode(email, code)` validates and marks used
@@ -16,7 +17,7 @@ description: Backend architecture for Netlify serverless functions + MongoDB —
 - **emailDispatch.mjs** — Postmark API integration for sending emails
 - **links.mjs** — URL builder helpers for email links
 - **multimethod.mjs** — Multiple dispatch utility
-- **db.mjs** — MongoDB connection + collection getters (`getUsersCollection`, `getExchangesCollection`, `getLegacyCollection`, `getAuthCodesCollection`)
+- **db.mjs** — MongoDB connection (`apiHandler` retries a failed connection once per request) + collection getters (`getUsersCollection`, `getExchangesCollection`, `getLegacyCollection`, `getAuthCodesCollection`)
 - **schemas/user.mjs** — Zod 4 schemas: `userSchema`, `wishlistSchema`, `wishItemSchema`
 - **schemas/exchange.mjs** — Zod 4 schemas: `exchangeSchema`, `assignmentSchema`, `houseSchema`
 - **emails/** — Email template modules (layout, verificationCode, secretSanta, wishlistLink, wishlistNotification, contactInfo, resultsSummary, errorAlert, escapeHtml)

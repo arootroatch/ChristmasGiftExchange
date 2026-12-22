@@ -30,7 +30,7 @@ async function alertAdmin(message, details) {
     }
 }
 
-async function log(level, message, {endpoint, ip, ...metadata} = {}, {alert = true} = {}) {
+async function log(level, message, {endpoint, ip, ...metadata} = {}, {alert = true, alertDetails} = {}) {
     const threshold = await getLogLevel();
     if (LEVEL_ORDER[level] < LEVEL_ORDER[threshold]) return;
 
@@ -39,12 +39,13 @@ async function log(level, message, {endpoint, ip, ...metadata} = {}, {alert = tr
     consoleFn(message, ...(hasExtra ? [{endpoint, ip, ...metadata}] : []));
     await persist(level, message, endpoint, ip, metadata);
 
-    if (level === "error" && alert) await alertAdmin(message, {endpoint, ...metadata});
+    if (level === "error" && alert) await alertAdmin(message, {endpoint, ip, ...metadata, ...alertDetails});
 }
 
 export const logger = {
     info:  (msg, ctx) => log("info",  msg, ctx),
     warn:  (msg, ctx) => log("warn",  msg, ctx),
-    error: (msg, ctx) => log("error", msg, ctx),
+    // alertDetails go only in the alert email, overriding ctx; use for data that shouldn't be logged.
+    error: (msg, ctx, alertDetails) => log("error", msg, ctx, {alertDetails}),
     debug: (msg, ctx) => log("debug", msg, ctx),
 };

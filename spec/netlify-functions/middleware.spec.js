@@ -27,7 +27,7 @@ describe("apiHandler", () => {
         await handler({httpMethod: "GET", path: "/api/test"});
         expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
             "Unhandled error in API handler",
-            expect.objectContaining({stack: expect.stringContaining("db exploded")})
+            expect.objectContaining({stack: expect.stringContaining("db exploded")}), expect.anything()
         );
     });
 
@@ -66,6 +66,85 @@ describe("apiHandler", () => {
         expect(result.statusCode).toBe(500);
     });
 
+});
+
+describe("apiHandler error context", () => {
+    beforeAll(() => { process.env.JWT_SECRET = "test-secret"; });
+    afterAll(() => { delete process.env.JWT_SECRET; });
+
+    async function failWith({error = new Error("db exploded"), event = {}, options} = {}) {
+        vi.mocked(logger.error).mockClear();
+        const handler = apiHandler("POST", () => { throw error; }, options);
+        await handler({httpMethod: "POST", path: "/api/test", headers: {}, ...event});
+        const [, log, alertDetails] = vi.mocked(logger.error).mock.calls[0];
+        return {log, email: {...log, ...alertDetails}};
+    }
+
+    it("includes the underlying causes in the stack trace", async () => {
+        const error = new Error("Database unavailable", {
+            cause: new Error("Server selection timed out", {cause: new Error("connect ECONNREFUSED")}),
+        });
+        const {email, log} = await failWith({error});
+        for (const trace of [email.stack, log.stack]) {
+            expect(trace).toMatch(/Database unavailable[^]*Caused by: Error: Server selection timed out[^]*Caused by: Error: connect ECONNREFUSED/);
+        }
+    });
+
+    it("identifies the request and browser", async () => {
+        const {email, log} = await failWith({event: {
+            headers: {"x-forwarded-for": "1.2.3.4", "x-nf-request-id": "req-1", "user-agent": "TestBrowser"},
+            queryStringParameters: {exchangeId: "ex-1"},
+        }});
+        const expected = {ip: "1.2.3.4", requestId: "req-1", userAgent: "TestBrowser", query: {exchangeId: "ex-1"}};
+        expect(email).toMatchObject(expected);
+        expect(log).toMatchObject(expected);
+    });
+
+    it("identifies the session user without exposing the cookie", async () => {
+        const cookie = await authCookie("user-1");
+        const {email, log} = await failWith({event: {headers: {cookie}}});
+        expect(email.userId).toBe("user-1");
+        expect(log.userId).toBe("user-1");
+        expect(JSON.stringify([email, log])).not.toContain(cookie.replace("session=", ""));
+    });
+
+    it("says the handler started when the endpoint itself failed", async () => {
+        const {email, log} = await failWith();
+        expect(email.handlerStarted).toBe(true);
+        expect(log.handlerStarted).toBe(true);
+    });
+
+    it("says the handler never started when a check before it failed", async () => {
+        vi.mocked(checkRateLimit).mockRejectedValueOnce(new Error("Database unavailable"));
+        const {email, log} = await failWith({options: {maxRequests: 3}});
+        expect(email.handlerStarted).toBe(false);
+        expect(log.handlerStarted).toBe(false);
+    });
+
+    it("emails the full draw but masks who drew whom in the logs", async () => {
+        const body = {exchangeId: "ex-1", participants: [{name: "Alex", recipient: "Whitney"}], assignments: [{giver: "Alex", recipient: "Whitney"}]};
+        const {email, log} = await failWith({event: {body: JSON.stringify(body)}});
+        expect(email.body).toEqual(body);
+        expect(log.body).toEqual({
+            exchangeId: "ex-1",
+            participants: [{name: "Alex", recipient: "[redacted]"}],
+            assignments: [{giver: "Alex", recipient: "[redacted]"}],
+        });
+    });
+
+    it("never includes login codes or contact details", async () => {
+        const {email, log} = await failWith({event: {body: JSON.stringify({
+            email: "a@test.com", code: "12345678", address: "1 Main St", phone: "555-1234", notes: "gate code 9",
+        })}});
+        const expected = {email: "a@test.com", code: "[redacted]", address: "[redacted]", phone: "[redacted]", notes: "[redacted]"};
+        expect(email.body).toEqual(expected);
+        expect(log.body).toEqual(expected);
+    });
+
+    it("does not echo a body it cannot parse and redact", async () => {
+        const {email} = await failWith({event: {body: '{"code":"12345678"'}});
+        expect(email.body).toBe("[unparseable, 18 characters]");
+    });
 });
 
 describe("apiHandler admin option", () => {

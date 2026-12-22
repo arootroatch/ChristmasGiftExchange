@@ -35,7 +35,13 @@ export const handler = apiHandler("POST", async (event) => {
     // The user itself is only created by api-auth-verify-post, once the code proves they own the email.
     if (user || data.createIfMissing) {
         const code = await generateAndStoreCode(email);
-        await sendNotificationEmail("verification-code", email, "Your Gift Exchange Verification Code", {code});
+        try {
+            await sendNotificationEmail("verification-code", email, "Your Gift Exchange Verification Code", {code});
+        } catch (error) {
+            if (!error.inactiveRecipient) throw error;
+            logger.warn("Auth code not sent - inactive email", {endpoint: requestEndpoint(event), ip: event.ip, email});
+            return badRequest("We can't deliver to that address. Please check your email address for typos or try a different one.");
+        }
         logger.info("Auth code sent", {endpoint: requestEndpoint(event), ip: event.ip, email});
     } else {
         logger.info("Auth code requested - email not found", {endpoint: requestEndpoint(event), ip: event.ip, email});

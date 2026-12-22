@@ -131,6 +131,37 @@ describe('api-auth-code-post', () => {
         expect(mockFetch).not.toHaveBeenCalled();
     });
 
+    describe('when Postmark refuses the send', () => {
+        function mockPostmarkError(errorCode) {
+            mockFetch.mockResolvedValueOnce({
+                ok: false,
+                status: 422,
+                text: () => Promise.resolve(JSON.stringify({ErrorCode: errorCode, Message: 'refused'})),
+            });
+        }
+        beforeEach(() => { vi.mocked(logger.error).mockClear(); });
+        const event = () => buildEvent('POST', {body: {email: 'typo@test.com', createIfMissing: true}});
+
+        it('asks the user to check an inactive address, without alerting the developer', async () => {
+            mockPostmarkError(406);
+
+            const response = await handler(event());
+
+            expect(response.statusCode).toBe(400);
+            expect(JSON.parse(response.body).error).toContain('check your email address');
+            expect(vi.mocked(logger.error)).not.toHaveBeenCalled();
+        });
+
+        it('still alerts the developer about any other failure', async () => {
+            mockPostmarkError(300);
+
+            const response = await handler(event());
+
+            expect(response.statusCode).toBe(500);
+            expect(vi.mocked(logger.error)).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe('per-email limit', () => {
         async function requestFromNewIp(body, ip) {
             return handler(buildEvent('POST', {body, headers: {'x-forwarded-for': ip}}));

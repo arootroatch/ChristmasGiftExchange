@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
+import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 
 describe('db utility', () => {
     let consoleLogSpy;
@@ -85,4 +85,35 @@ describe("getDb with failed connection", () => {
         process.env.MONGO_DB_URI = originalUri;
         vi.resetModules();
     }, 15000);
+});
+
+describe("recovering from a failed connection", () => {
+    const workingUri = process.env.MONGO_DB_URI;
+
+    afterEach(() => {
+        process.env.MONGO_DB_URI = workingUri;
+        delete process.env.CONTEXT;
+        vi.resetModules();
+    });
+
+    it("reconnects on the next request to the same function instance", async () => {
+        process.env.CONTEXT = "dev";
+        process.env.MONGO_DB_URI = "mongodb://localhost:27099";
+        vi.resetModules();
+        const {apiHandler} = await import("../../netlify/shared/middleware.mjs");
+        const {getDb} = await import("../../netlify/shared/db.mjs");
+        const handler = apiHandler("GET", async () => {
+            await (await getDb()).command({ping: 1});
+            return {statusCode: 200};
+        });
+        const request = () => handler({httpMethod: "GET", path: "/api/test", headers: {}});
+
+        const startedAt = Date.now();
+        expect((await request()).statusCode).toBe(500);
+        // One 5s connection attempt; more would risk timing out before the alert email is sent.
+        expect(Date.now() - startedAt).toBeLessThan(9000);
+
+        process.env.MONGO_DB_URI = workingUri;
+        expect((await request()).statusCode).toBe(200);
+    }, 30000);
 });

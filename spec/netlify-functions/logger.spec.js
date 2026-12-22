@@ -43,6 +43,24 @@ describe("logger", () => {
             expect(email.HtmlBody).toContain("ex-1");
         });
 
+        it("shows request context in the alert", async () => {
+            await logger.error("Something broke", {ip: "1.2.3.4", handlerStarted: false, requestId: "req-1"});
+
+            const [{HtmlBody}] = alertEmails();
+            expect(HtmlBody).toContain("<strong>IP:</strong> 1.2.3.4");
+            expect(HtmlBody).toContain("<strong>Request ID:</strong> req-1");
+            expect(HtmlBody).toContain("nothing was saved");
+        });
+
+        it("keeps alert-only details out of the console and saved log", async () => {
+            await logger.error("Something broke", {body: {recipient: "[redacted]"}}, {body: {recipient: "Whitney"}});
+
+            expect(alertEmails()[0].HtmlBody).toContain("Whitney");
+            const doc = await db.collection("logs").findOne({message: "Something broke"});
+            expect(doc.metadata.body).toEqual({recipient: "[redacted]"});
+            expect(JSON.stringify(mongo.consoleErrorSpy.mock.calls)).not.toContain("Whitney");
+        });
+
         it("does not email alerts for warnings", async () => {
             vi.spyOn(console, "warn").mockImplementation(() => {});
             await logger.warn("Rate limit exceeded");

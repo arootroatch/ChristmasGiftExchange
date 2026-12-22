@@ -74,7 +74,7 @@ describe('api-admin-code-post', () => {
         expect(response.statusCode).toBe(500);
         expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
             'Unhandled error in API handler',
-            expect.objectContaining({stack: expect.stringContaining('ADMIN_EMAIL')})
+            expect.objectContaining({stack: expect.stringContaining('ADMIN_EMAIL')}), expect.anything()
         );
     });
 });

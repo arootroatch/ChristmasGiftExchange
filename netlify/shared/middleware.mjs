@@ -5,6 +5,8 @@ import {checkRateLimit} from "./rateLimit.mjs";
 import {getSessionUser} from "./sessionUser.mjs";
 import {resolveViewAs} from "./viewAs.mjs";
 import {logger} from "./logger.mjs";
+import {retryFailedConnection} from "./db.mjs";
+import {buildErrorContext} from "./errorContext.mjs";
 
 export function formatZodError(zodError) {
     const issue = zodError.issues[0];
@@ -93,14 +95,17 @@ async function applyRateLimit(event, rateLimitConfig) {
 }
 
 async function reportError(event, error) {
-    await logger.error("Unhandled error in API handler", {
-        endpoint: requestEndpoint(event),
-        stack: error.stack || error.message,
-    });
+    const {stack, request, emailBody, logBody} = await buildErrorContext(event, error);
+    await logger.error(
+        "Unhandled error in API handler",
+        {endpoint: requestEndpoint(event), stack, ...request, body: logBody},
+        {body: emailBody},
+    );
 }
 
 export function apiHandler(method, fn, {auth = false, admin = false, allowDuringViewAs = false, ...rateLimitConfig} = {}) {
     return async (event) => {
+        retryFailedConnection();
         const endpoint = requestEndpoint(event);
         const ip = extractClientIp(event);
         event.ip = ip;
@@ -141,6 +146,7 @@ export function apiHandler(method, fn, {auth = false, admin = false, allowDuring
                 }
             }
 
+            event.handlerStarted = true;
             return await fn(event);
         } catch (error) {
             await reportError(event, error);

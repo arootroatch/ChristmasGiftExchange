@@ -9,7 +9,7 @@ function describeDetails({stack, ...rest}) {
     return [stack, extra].filter(Boolean).join("\n\n");
 }
 
-export async function sendErrorAlert(message, {endpoint, ...details} = {}) {
+export async function sendErrorAlert(message, {endpoint, handlerStarted, requestId, ip, userAgent, userId, query, body, ...details} = {}) {
     await sendNotificationEmail(
         "error-alert",
         ADMIN_EMAIL,
@@ -18,6 +18,7 @@ export async function sendErrorAlert(message, {endpoint, ...details} = {}) {
             endpoint: endpoint ?? "n/a",
             timestamp: new Date().toISOString(),
             stackTrace: describeDetails(details),
+            handlerStarted, requestId, ip, userAgent, userId, query, body,
         },
     );
 }
