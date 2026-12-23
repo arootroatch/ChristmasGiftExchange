@@ -1,6 +1,6 @@
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {setupMongo, teardownMongo, cleanCollections} from '../shared/mongoSetup.js';
-import {makeUser, alex, whitney, hunter, threePersonExchange, seedUsers, seedExchange} from '../shared/testData.js';
+import {makeUser, alex, whitney, hunter, threePersonExchange, seedUsers, seedExchange, findUser, findExchange} from '../shared/testData.js';
 import {authCookie, buildEvent} from '../shared/specHelper.js';
 
 vi.mock('../../netlify/shared/logger.mjs');
@@ -196,15 +196,101 @@ describe('api-giver-retry-post', () => {
         expect(vi.mocked(logger.info)).toHaveBeenCalledWith('Giver retry initiated', expect.objectContaining({exchangeId: exchange.exchangeId}));
     });
 
-    it('logs error when giver retry has email failures', async () => {
-        mockBatchResponse(
-            ['alex@test.com', 'whitney@test.com', 'hunter@test.com'],
-            ['whitney@test.com']
-        );
-        const event = buildEvent('POST', {body: {exchangeId: exchange.exchangeId}, headers: {cookie: await authCookie(alex._id)}});
-        await handler(event);
-        expect(vi.mocked(logger.error)).toHaveBeenCalledWith('Giver retry email failures', expect.objectContaining({
-            emailsFailed: [{email: 'whitney@test.com', errorCode: 406, message: 'Inactive recipient'}],
-        }));
+    describe('when emails fail', () => {
+        const rateLimited = {email: 'alex@test.com', errorCode: 429, message: 'Rate limit exceeded'};
+        const inactive = {email: 'whitney@test.com', errorCode: 406, message: 'Inactive recipient'};
+
+        async function retryWithFailures(...failures) {
+            vi.mocked(logger.error).mockClear();
+            vi.mocked(logger.warn).mockClear();
+            const byEmail = new Map(failures.map(f => [f.email, {ErrorCode: f.errorCode, Message: f.message}]));
+            mockFetch.mockResolvedValueOnce({
+                ok: true,
+                json: async () => [alex, whitney, hunter].map(u => byEmail.get(u.email) ?? {ErrorCode: 0, To: u.email}),
+            });
+            return handler(buildEvent('POST', {body: {exchangeId: exchange.exchangeId}, headers: {cookie: await authCookie(alex._id)}}));
+        }
+
+        it('returns undeliverable addresses separately', async () => {
+            const response = await retryWithFailures(rateLimited, inactive);
+            expect(JSON.parse(response.body)).toEqual({
+                sent: 1, total: 3,
+                emailsFailed: ['alex@test.com', 'whitney@test.com'],
+                undeliverableEmails: ['whitney@test.com'],
+            });
+        });
+
+        it('warns about undeliverable addresses without raising an error', async () => {
+            await retryWithFailures(inactive);
+            expect(logger.warn).toHaveBeenCalledWith('Giver retry: undeliverable addresses', expect.objectContaining({
+                exchangeId: exchange.exchangeId, emailsFailed: [inactive],
+            }));
+            expect(logger.error).not.toHaveBeenCalled();
+        });
+
+        it('raises an error for only the other failures', async () => {
+            await retryWithFailures(rateLimited, inactive);
+            expect(logger.error).toHaveBeenCalledWith('Giver retry: email failures', expect.objectContaining({
+                exchangeId: exchange.exchangeId, emailsFailed: [rateLimited],
+            }));
+        });
+    });
+
+    describe('corrections', () => {
+        async function postRetry(body) {
+            return handler(buildEvent('POST', {
+                body: {exchangeId: exchange.exchangeId, ...body},
+                headers: {cookie: await authCookie(alex._id)},
+            }));
+        }
+
+        const sentMessages = () => JSON.parse(mockFetch.mock.calls[0][1].body);
+
+        it('emails only the corrected participant, at the new address', async () => {
+            mockBatchResponse(['whitney@fixed.com']);
+            const response = await postRetry({corrections: [{from: 'whitney@test.com', to: 'whitney@fixed.com'}]});
+
+            expect(response.statusCode).toBe(200);
+            expect(sentMessages().map(m => m.To)).toEqual(['whitney@fixed.com']);
+            expect(sentMessages()[0].HtmlBody).toContain('Hunter');
+        });
+
+        it('links the exchange to a user with the new address, leaving the old user alone', async () => {
+            mockBatchResponse(['whitney@fixed.com']);
+            await postRetry({corrections: [{from: 'whitney@test.com', to: 'whitney@fixed.com'}]});
+
+            const corrected = await findUser(db, {email: 'whitney@fixed.com'});
+            expect(corrected.name).toBe('Whitney');
+            expect(await findUser(db, {_id: whitney._id})).toEqual(whitney);
+
+            const saved = await findExchange(db, {exchangeId: exchange.exchangeId});
+            expect(saved.participants).toEqual([alex._id, corrected._id, hunter._id]);
+            expect(saved.assignments).toEqual([
+                {giverId: alex._id, recipientId: corrected._id},
+                {giverId: corrected._id, recipientId: hunter._id},
+                {giverId: hunter._id, recipientId: alex._id},
+            ]);
+            expect(saved.houses[0].members).toEqual([alex._id, corrected._id, hunter._id]);
+        });
+
+        it("rejects another participant's address without saving or sending", async () => {
+            const response = await postRetry({corrections: [{from: 'whitney@test.com', to: 'Hunter@test.com'}]});
+
+            expect(response.statusCode).toBe(400);
+            expect(JSON.parse(response.body).error).toBe('Each participant must have a unique email address');
+            expect(await findExchange(db, {exchangeId: exchange.exchangeId})).toEqual(exchange);
+            expect(mockFetch).not.toHaveBeenCalled();
+        });
+
+        it('can be resubmitted after the correction was already saved', async () => {
+            const corrections = [{from: 'whitney@test.com', to: 'whitney@fixed.com'}];
+            mockFetch.mockResolvedValueOnce({ok: false, status: 500, text: async () => 'down'});
+            expect((await postRetry({corrections})).statusCode).toBe(500);
+            mockFetch.mockClear();
+
+            mockBatchResponse(['whitney@fixed.com']);
+            expect((await postRetry({corrections})).statusCode).toBe(200);
+            expect(sentMessages().map(m => m.To)).toEqual(['whitney@fixed.com']);
+        });
     });
 });

@@ -484,6 +484,52 @@ describe('emailTable', () => {
       );
     });
 
+    describe("submitting corrections", () => {
+      async function submitWithNewAlexEmail(email, response) {
+        global.fetch = vi.fn(() => Promise.resolve(response));
+        renderWithSubset([alex, whitney], [
+          {giver: "Alex", recipient: "Whitney"},
+          {giver: "Whitney", recipient: "Alex"},
+        ]);
+        document.querySelector("#emailTable .emailInput[name=Alex]").value = email;
+        document.querySelector("#emailTableBody").dispatchEvent(new Event("submit", {bubbles: true, cancelable: true}));
+        await vi.advanceTimersByTimeAsync(0);
+      }
+
+      it("sends the changed address as a correction and retries only the listed participants", async () => {
+        await submitWithNewAlexEmail("Alex@Fixed.com", {ok: true, status: 200, json: async () => ({emailsFailed: []})});
+
+        const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+        expect(body).toEqual({
+          exchangeId: getState().exchangeId,
+          participantEmails: [alex.email, whitney.email],
+          corrections: [{from: alex.email, to: "alex@fixed.com"}],
+        });
+      });
+
+      it("lets the organizer submit again after the server rejects a correction", async () => {
+        await submitWithNewAlexEmail("hunter@test.com", {
+          ok: false, status: 400, json: async () => ({error: "Each participant must have a unique email address"}),
+        });
+
+        const submitBtn = document.querySelector("#submitEmails");
+        expect(submitBtn.disabled).toBe(false);
+        expect(submitBtn.textContent).toBe("Submit Emails");
+      });
+
+      it("shows the corrected address as undeliverable when it also bounces", async () => {
+        await submitWithNewAlexEmail("alex@fixed.co", {
+          ok: true, status: 200,
+          json: async () => ({emailsFailed: ["alex@fixed.co"], undeliverableEmails: ["alex@fixed.co"]}),
+        });
+
+        expect(document.querySelector("#failedEmails").textContent).toContain("alex@fixed.co");
+        document.querySelector("#backToEmailsBtn").click();
+        expect(document.querySelector("#emailTable .emailInput").value).toBe("alex@fixed.co");
+        expect(document.querySelector("#failedEmails")).toBeNull();
+      });
+    });
+
     it("calls completeExchange with success when subset emails all succeed", async () => {
       global.fetch = vi.fn(() => Promise.resolve({
         ok: true,

@@ -18,63 +18,79 @@ export function removeFailedEmails() {
   selectElement(`#${failedEmailsId}`)?.remove();
 }
 
-function failedEmailsTemplate(emailsFailed, {message, buttons, footer = ""}) {
+function emailList(message, emails) {
+  if (emails.length === 0) return "";
+  return `
+      <p>${message}</p>
+      <ul>${emails.map(e => `<li>${escapeAttr(e)}</li>`).join('')}</ul>`;
+}
+
+function button(id, text) {
+  return `<button class="${btnStyles.button}" id="${id}">${text}</button>`;
+}
+
+function failedEmailsTemplate({undeliverable, retryable, retriesExhausted}) {
+  const hasUndeliverable = undeliverable.length > 0;
+  const canRetry = retryable.length > 0 && !retriesExhausted;
+  const retryableMessage = retriesExhausted
+    ? "We're sorry, but we were unable to send emails to the following addresses after multiple attempts:"
+    : "However, we were unable to send emails to the following addresses:";
   return `
     <div id="${failedEmailsId}" class="${confirmStyles.sendEmails} show">
       <p>Your exchange data has been saved. You can retrieve it by entering a participant's email in the recipient search on the home page.</p>
-      <p>${message}</p>
-      <ul>${emailsFailed.map(e => `<li>${escapeAttr(e)}</li>`).join('')}</ul>
-      ${footer}
-      ${buttons}
+      ${emailList("We can't deliver to these addresses. Please check them for typos:", undeliverable)}
+      ${emailList(retryableMessage, retryable)}
+      ${hasUndeliverable ? "<p>If an address is already right, please contact that participant directly.</p>" : ""}
+      ${retryable.length > 0 && retriesExhausted ? "<p>Please contact these participants directly.</p>" : ""}
+      ${hasUndeliverable ? button(backToEmailsBtnId, "Correct addresses") : ""}
+      ${canRetry ? button(retryEmailsBtnId, "Retry") : ""}
+      ${canRetry && !hasUndeliverable ? button(backToEmailsBtnId, "\u2190 Back") : ""}
+      ${canRetry ? "" : button(viewResultsBtnId, "View Results")}
     </div>`;
 }
 
-export function showFailedEmails(emailsFailed, payload, {onBack} = {}) {
-  const {exchangeId} = payload;
-  const failedAssignments = payload.assignments.filter(a => {
-    const participant = payload.participants.find(p => p.name === a.giver);
-    return participant && emailsFailed.includes(participant.email);
-  });
-  const failedParticipants = payload.participants.filter(p =>
-    emailsFailed.includes(p.email)
-  );
-
-  if (retryCount >= 1) {
-    pushHTML("body", failedEmailsTemplate(emailsFailed, {
-      message: "We're sorry, but we were unable to send emails to the following addresses after multiple attempts:",
-      footer: "<p>Please contact these participants directly.</p>",
-      buttons: `<button class="${btnStyles.button}" id="${viewResultsBtnId}">View Results</button>`,
-    }));
-    addEventListener(`#${viewResultsBtnId}`, "click", () => {
-      completeExchange("results");
-    });
-  } else {
-    pushHTML("body", failedEmailsTemplate(emailsFailed, {
-      message: "However, we were unable to send emails to the following addresses:",
-      buttons: `<button class="${btnStyles.button}" id="${retryEmailsBtnId}">Retry</button>
-      <button class="${btnStyles.button}" id="${backToEmailsBtnId}">\u2190 Back</button>`,
-    }));
-    addEventListener(`#${retryEmailsBtnId}`, "click", () =>
-      retryFailedEmails(failedParticipants, failedAssignments, exchangeId, onBack)
-    );
-    addEventListener(`#${backToEmailsBtnId}`, "click", () => {
-      removeFailedEmails();
-      if (onBack) onBack(failedParticipants, failedAssignments);
-    });
-  }
+function onClick(id, handler) {
+  if (selectElement(`#${id}`)) addEventListener(`#${id}`, "click", handler);
 }
 
-async function retryFailedEmails(participants, assignments, exchangeId, onBack) {
+function subsetFor(emails, {participants, assignments}) {
+  const failed = participants.filter(p => emails.includes(p.email));
+  const names = new Set(failed.map(p => p.name));
+  return {participants: failed, assignments: assignments.filter(a => names.has(a.giver))};
+}
+
+// undeliverableEmails is the part of emailsFailed that will never succeed as typed, so retrying can't help.
+export function showFailedEmails(emailsFailed, payload, {onBack, undeliverableEmails = []} = {}) {
+  const failed = subsetFor(emailsFailed, payload);
+  const undeliverable = emailsFailed.filter(e => undeliverableEmails.includes(e));
+  const retryable = emailsFailed.filter(e => !undeliverableEmails.includes(e));
+
+  pushHTML("body", failedEmailsTemplate({undeliverable, retryable, retriesExhausted: retryCount >= 1}));
+  onClick(retryEmailsBtnId, () =>
+    retryFailedEmails({retryable, undeliverable}, {exchangeId: payload.exchangeId, ...failed}, onBack)
+  );
+  onClick(backToEmailsBtnId, () => {
+    removeFailedEmails();
+    if (onBack) onBack(failed.participants, failed.assignments);
+  });
+  onClick(viewResultsBtnId, () => completeExchange("results"));
+}
+
+async function retryFailedEmails({retryable, undeliverable}, payload, onBack) {
   setLoadingState(`#${retryEmailsBtnId}`);
 
   await apiFetch("/.netlify/functions/api-giver-retry-post", {
     method: "POST",
-    body: {exchangeId, participantEmails: participants.map(p => p.email)},
-    onSuccess: (data) => {
+    body: {exchangeId: payload.exchangeId, participantEmails: retryable},
+    onSuccess: ({emailsFailed = [], undeliverableEmails = []}) => {
       removeFailedEmails();
-      if (data.emailsFailed && data.emailsFailed.length > 0) {
+      const stillFailed = [...undeliverable, ...emailsFailed];
+      if (stillFailed.length > 0) {
         retryCount++;
-        showFailedEmails(data.emailsFailed, {exchangeId, participants, assignments}, {onBack});
+        showFailedEmails(stillFailed, payload, {
+          onBack,
+          undeliverableEmails: [...undeliverable, ...undeliverableEmails],
+        });
       } else {
         completeExchange("success");
       }
