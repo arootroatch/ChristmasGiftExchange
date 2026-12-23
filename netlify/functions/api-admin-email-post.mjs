@@ -51,11 +51,13 @@ export const handler = apiHandler("POST", async (event) => {
         adminId: event.user._id.toString(), userId, exchangeId: data.exchangeId, template: data.template,
     };
     if (plan.action !== "none") {
-        await logger.info("Admin corrected email", {
-            ...logContext, correction: plan.action, oldEmail: user.email, newEmail: updatedUser.email,
-            // A merge can't be undone, so keep a record of what it removed.
-            ...(plan.action === "merge" && {deletedUserId: user._id.toString(), replacedName: plan.existingUser.name}),
-        });
+        const correction = {...logContext, correction: plan.action, oldEmail: user.email, newEmail: updatedUser.email};
+        if (plan.action === "merge") {
+            // A merge can't be undone, so record what it removed, as a warning because the default log level drops info.
+            await logger.warn("Admin corrected email", {...correction, deletedUserId: user._id.toString(), replacedName: plan.existingUser.name});
+        } else {
+            await logger.info("Admin corrected email", correction);
+        }
     }
 
     const result = {userId, email: updatedUser.email, correction: plan.action};

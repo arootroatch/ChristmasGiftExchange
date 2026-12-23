@@ -251,7 +251,7 @@ describe("admin email endpoints", () => {
         it("logs which account a merge deleted and the name it replaced", async () => {
             await seedUsers(db, jane);
             await post({email: "jane@gmail.com", confirmedMerge: true});
-            expect(logger.info).toHaveBeenCalledWith("Admin corrected email", expect.objectContaining({
+            expect(logger.warn).toHaveBeenCalledWith("Admin corrected email", expect.objectContaining({
                 userId: jane._id.toString(), deletedUserId: target.userId, replacedName: "Jane Doe",
             }));
         });
