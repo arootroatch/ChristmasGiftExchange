@@ -3,6 +3,8 @@ import {RECIPIENT_SUBJECT} from "./giverNotification.mjs";
 import {organizerGuideParams} from "./organizerNotification.mjs";
 import {subject as organizerGuideSubject} from "./emails/organizerGuide.mjs";
 
+export const CANNOT_REBUILD = "That email can't be rebuilt from this exchange";
+
 const UNKNOWN_NAME = "Unknown";
 
 const labels = {

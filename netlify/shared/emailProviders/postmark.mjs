@@ -1,14 +1,15 @@
 import {sendNotificationEmail, sendBatchNotificationEmails} from "../emailDispatch.mjs";
 import {renderEmail} from "../emailTemplates.mjs";
-import {toBatchResult} from "./batchResults.mjs";
+import {fillBlankAddress, toBatchResult} from "./batchResults.mjs";
 
 const INACTIVE_RECIPIENT = 406;
 
-function isInactiveRecipient(responseBody) {
+// Null when the body isn't Postmark's JSON, such as a gateway error page.
+function parseFailure(responseBody) {
     try {
-        return JSON.parse(responseBody).ErrorCode === INACTIVE_RECIPIENT;
+        return JSON.parse(responseBody);
     } catch {
-        return false;
+        return null;
     }
 }
 
@@ -33,7 +34,9 @@ sendNotificationEmail.defmethod("postmark", async (templateName, to, subject, pa
     if (!response.ok) {
         const body = await response.text();
         const error = new Error(`Email send failed (${response.status}): ${templateName} to ${to} — ${body}`);
-        error.inactiveRecipient = isInactiveRecipient(body);
+        const failure = parseFailure(body);
+        error.inactiveRecipient = failure?.ErrorCode === INACTIVE_RECIPIENT;
+        error.reason = fillBlankAddress(failure?.Message, to);
         throw error;
     }
 });

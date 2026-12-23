@@ -63,6 +63,26 @@ describe('postmark email provider', () => {
             ).rejects.toThrow('Email send failed (422)');
         });
 
+        it("exposes Postmark's own message as the reason", async () => {
+            fetch.mockResolvedValueOnce({
+                ok: false,
+                status: 422,
+                text: () => Promise.resolve('{"ErrorCode":406,"Message":"Found inactive addresses: ."}'),
+            });
+
+            await expect(
+                sendNotificationEmail('secret-santa', 'bad@test.com', 'Subject', {name: 'A', recipient: 'B'})
+            ).rejects.toMatchObject({reason: 'Found inactive addresses: bad@test.com.', inactiveRecipient: true});
+        });
+
+        it('has no reason when the failure is not from Postmark itself', async () => {
+            fetch.mockResolvedValueOnce({ok: false, status: 503, text: () => Promise.resolve('<html>')});
+
+            await expect(
+                sendNotificationEmail('secret-santa', 'a@test.com', 'Subject', {name: 'A', recipient: 'B'})
+            ).rejects.toMatchObject({reason: undefined, inactiveRecipient: false});
+        });
+
         it('throws for unknown template name', async () => {
             await expect(
                 sendNotificationEmail('nonexistent', 'a@b.com', 'Subject', {})

@@ -37,6 +37,11 @@ export function validateBody(schema, event) {
     return {data: result.data};
 }
 
+export function validateQuery(schema, event) {
+    const result = schema.safeParse(event.queryStringParameters ?? {});
+    return result.success ? {data: result.data} : {error: formatZodError(result.error)};
+}
+
 const ALLOWED_ORIGINS = ["gift-exchange-generator.com", "giftexchangegenerator.netlify.app"];
 
 export function requestEndpoint(event) {
