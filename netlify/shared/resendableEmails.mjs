@@ -120,3 +120,11 @@ export async function buildResendEmail({user, exchangeId, mode, template}) {
     if (!found || !availableTemplates(user, found).includes(template)) return null;
     return {templateName: template, ...builders[template](user, found)};
 }
+
+// An interrupted merge can leave the exchange already moved to the surviving account.
+// Building from that account lets the same request be repeated to finish the merge.
+export async function buildEmailForCorrection({user, plan, ...email}) {
+    const built = await buildResendEmail({...email, user});
+    if (built || plan?.action !== "merge") return built;
+    return buildResendEmail({...email, user: {...plan.existingUser, name: user.name}});
+}

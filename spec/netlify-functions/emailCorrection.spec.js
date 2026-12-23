@@ -119,6 +119,18 @@ describe("emailCorrection", () => {
         expect(await db.collection("users").countDocuments({name: "Jane D"})).toBe(1);
     });
 
+    it("merges when an older exchange is missing fields", async () => {
+        await seedUsers(db, typo, jane, sam);
+        const {houses: _houses, assignments: _assignments, ...bare} = exchangeWith(typo);
+        const noMembers = exchangeWith(typo, {houses: [{name: "H"}]});
+        await seedExchange(db, bare);
+        await seedExchange(db, noMembers);
+        await correct(typo);
+        expect(await findUser(db, {_id: typo._id})).toBeNull();
+        expect(await findExchange(db, {exchangeId: bare.exchangeId})).toEqual({...bare, organizer: jane._id, participants: [jane._id, sam._id]});
+        expect(await findExchange(db, {exchangeId: noMembers.exchangeId})).toMatchObject({participants: [jane._id, sam._id], houses: [{name: "H"}]});
+    });
+
     it("refuses when both accounts take part in the same exchange", async () => {
         await seedUsers(db, typo, jane);
         await seedExchange(db, makeExchange({participants: [typo._id, jane._id]}));

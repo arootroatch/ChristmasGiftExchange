@@ -37,19 +37,23 @@ export async function planEmailCorrection(user, newEmail) {
     return {action: "merge", exchangeCount, existingUser};
 }
 
+// Built in code rather than with array filters, which fail on documents that lack one of the arrays.
+function repointedFields({participants, assignments, houses}, fromId, toId) {
+    const swap = id => id.equals(fromId) ? toId : id;
+    return {
+        participants: participants.map(swap),
+        ...(assignments && {assignments: assignments.map(a => ({...a, giverId: swap(a.giverId), recipientId: swap(a.recipientId)}))}),
+        ...(houses && {houses: houses.map(h => h.members ? {...h, members: h.members.map(swap)} : h)}),
+    };
+}
+
 async function repointExchanges(fromId, toId) {
     const exchangesCol = await getExchangesCollection();
+    const exchanges = await exchangesCol.find({participants: fromId}).toArray();
     // One update per exchange, so an interrupted merge never leaves an exchange half-moved.
-    await exchangesCol.updateMany(
-        {participants: fromId},
-        {$set: {
-            "participants.$[id]": toId,
-            "assignments.$[giver].giverId": toId,
-            "assignments.$[recipient].recipientId": toId,
-            "houses.$[].members.$[member]": toId,
-        }},
-        {arrayFilters: [{id: fromId}, {"giver.giverId": fromId}, {"recipient.recipientId": fromId}, {member: fromId}]},
-    );
+    for (const exchange of exchanges) {
+        await exchangesCol.updateOne({_id: exchange._id}, {$set: repointedFields(exchange, fromId, toId)});
+    }
     const organizerCols = [exchangesCol, await getLinkExchangesCollection(), await getResultsExchangesCollection()];
     await Promise.all(organizerCols.map(col => col.updateMany({organizer: fromId}, {$set: {organizer: toId}})));
 }

@@ -226,6 +226,36 @@ describe("admin email endpoints", () => {
             expect(logger.error).not.toHaveBeenCalled();
         });
 
+        it("can finish an interrupted merge by sending again", async () => {
+            await seedUsers(db, jane);
+            const realCollection = db.collection.bind(db);
+            const spy = vi.spyOn(db, "collection").mockImplementation(name => {
+                const col = realCollection(name);
+                if (name === "users") col.deleteOne = async () => { throw new Error("connection lost"); };
+                return col;
+            });
+            const request = {email: "jane@gmail.com", confirmedMerge: true};
+            const interrupted = await post(request);
+            spy.mockRestore();
+            expect(interrupted.status).toBe(500);
+            expect(await findUser(db, {_id: typo._id})).not.toBeNull();
+
+            const preview = await get(previewGet, {...target, email: "jane@gmail.com"});
+            expect(preview).toMatchObject({status: 200, body: {correction: {action: "merge"}}});
+            expect(preview.body.html).toContain("Greetings, Jane!");
+            expect(await post(request)).toMatchObject({status: 200, body: {userId: jane._id.toString(), correction: "merge"}});
+            expect(await findUser(db, {_id: typo._id})).toBeNull();
+            expect(sentMessages().map(m => m.To)).toEqual(["jane@gmail.com"]);
+        });
+
+        it("logs which account a merge deleted and the name it replaced", async () => {
+            await seedUsers(db, jane);
+            await post({email: "jane@gmail.com", confirmedMerge: true});
+            expect(logger.info).toHaveBeenCalledWith("Admin corrected email", expect.objectContaining({
+                userId: jane._id.toString(), deletedUserId: target.userId, replacedName: "Jane Doe",
+            }));
+        });
+
         it("can be retried with the returned userId after a merge whose send failed", async () => {
             await seedUsers(db, jane);
             rejectSend();

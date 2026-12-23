@@ -3,7 +3,7 @@ import {emailInputSchema} from "../shared/email.mjs";
 import {apiHandler, validateBody, requestEndpoint} from "../shared/middleware.mjs";
 import {ok, badRequest, notFound, error as errorResponse} from "../shared/responses.mjs";
 import {findUserById} from "../shared/sessionUser.mjs";
-import {buildResendEmail, CANNOT_REBUILD} from "../shared/resendableEmails.mjs";
+import {buildResendEmail, buildEmailForCorrection, CANNOT_REBUILD} from "../shared/resendableEmails.mjs";
 import {planEmailCorrection, applyEmailCorrection} from "../shared/emailCorrection.mjs";
 import {sendNotificationEmail} from "../shared/giverNotification.mjs";
 import {logger} from "../shared/logger.mjs";
@@ -20,12 +20,11 @@ const resendRequestSchema = z.object({
     confirmedMerge: z.boolean().default(false),
 });
 
-async function correctEmail(user, {email, confirmedMerge}) {
-    const plan = await planEmailCorrection(user, email);
+async function correctEmail(user, plan, {email, confirmedMerge}) {
     if (plan.action === "refuse") return {conflict: plan.reason};
     if (plan.action === "merge" && !confirmedMerge) return {conflict: CONFIRM_MERGE};
     try {
-        return {action: plan.action, updatedUser: await applyEmailCorrection(user, email, plan)};
+        return {updatedUser: await applyEmailCorrection(user, email, plan)};
     } catch (error) {
         // Someone signed up with this address between the plan and the update.
         if (error.code === DUPLICATE_KEY) return {conflict: CONFIRM_MERGE};
@@ -39,10 +38,11 @@ export const handler = apiHandler("POST", async (event) => {
 
     const user = await findUserById(data.userId);
     if (!user) return notFound("User not found");
+    const plan = await planEmailCorrection(user, data.email);
     // Checked before correcting anything, so a request that can't be sent changes nothing.
-    if (!await buildResendEmail({...data, user})) return notFound(CANNOT_REBUILD);
+    if (!await buildEmailForCorrection({...data, user, plan})) return notFound(CANNOT_REBUILD);
 
-    const {conflict, action, updatedUser} = await correctEmail(user, data);
+    const {conflict, updatedUser} = await correctEmail(user, plan, data);
     if (conflict) return errorResponse(409, conflict);
 
     const userId = updatedUser._id.toString();
@@ -50,11 +50,15 @@ export const handler = apiHandler("POST", async (event) => {
         endpoint: requestEndpoint(event), ip: event.ip,
         adminId: event.user._id.toString(), userId, exchangeId: data.exchangeId, template: data.template,
     };
-    if (action !== "none") {
-        await logger.info("Admin corrected email", {...logContext, correction: action, oldEmail: user.email, newEmail: updatedUser.email});
+    if (plan.action !== "none") {
+        await logger.info("Admin corrected email", {
+            ...logContext, correction: plan.action, oldEmail: user.email, newEmail: updatedUser.email,
+            // A merge can't be undone, so keep a record of what it removed.
+            ...(plan.action === "merge" && {deletedUserId: user._id.toString(), replacedName: plan.existingUser.name}),
+        });
     }
 
-    const result = {userId, email: updatedUser.email, correction: action};
+    const result = {userId, email: updatedUser.email, correction: plan.action};
     const {templateName, subject, parameters} = await buildResendEmail({...data, user: updatedUser});
     try {
         await sendNotificationEmail(templateName, updatedUser.email, subject, parameters);

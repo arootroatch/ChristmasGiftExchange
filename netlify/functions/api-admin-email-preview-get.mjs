@@ -3,7 +3,7 @@ import {emailInputSchema} from "../shared/email.mjs";
 import {apiHandler, validateQuery} from "../shared/middleware.mjs";
 import {ok, badRequest, notFound} from "../shared/responses.mjs";
 import {findUserById} from "../shared/sessionUser.mjs";
-import {buildResendEmail, CANNOT_REBUILD} from "../shared/resendableEmails.mjs";
+import {buildEmailForCorrection, CANNOT_REBUILD} from "../shared/resendableEmails.mjs";
 import {planEmailCorrection} from "../shared/emailCorrection.mjs";
 import {renderEmail} from "../shared/emailTemplates.mjs";
 
@@ -15,8 +15,7 @@ const previewQuerySchema = z.object({
     email: emailInputSchema.optional(),
 });
 
-async function describeCorrection(user, email) {
-    const {action, exchangeCount, reason, existingUser} = await planEmailCorrection(user, email);
+function describeCorrection({action, exchangeCount, reason, existingUser}) {
     return {
         action,
         exchangeCount,
@@ -32,12 +31,13 @@ export const handler = apiHandler("GET", async (event) => {
     const user = await findUserById(data.userId);
     if (!user) return notFound("User not found");
 
-    const email = await buildResendEmail({...data, user});
+    const plan = data.email && await planEmailCorrection(user, data.email);
+    const email = await buildEmailForCorrection({...data, user, plan});
     if (!email) return notFound(CANNOT_REBUILD);
 
     return ok({
         subject: email.subject,
         html: await renderEmail(email.templateName, email.parameters),
-        ...(data.email && {correction: await describeCorrection(user, data.email)}),
+        ...(plan && {correction: describeCorrection(plan)}),
     });
 }, {admin: true, maxRequests: 60, windowMs: 60000});
