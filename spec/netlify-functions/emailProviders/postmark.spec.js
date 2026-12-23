@@ -152,6 +152,19 @@ describe('postmark email provider', () => {
             }]);
         });
 
+        it('fills in the address when Postmark leaves it blank in the message', async () => {
+            fetch.mockResolvedValueOnce({
+                ok: true,
+                json: () => Promise.resolve([
+                    {ErrorCode: 0, To: 'alex@test.com', MessageID: 'abc'},
+                    {ErrorCode: 406, Message: 'Found inactive addresses: . Inactive recipients are ones that have generated a hard bounce.'},
+                ]),
+            });
+            const result = await sendBatchNotificationEmails(messages);
+            expect(result.failures[0].message)
+                .toBe('Found inactive addresses: whitney@test.com. Inactive recipients are ones that have generated a hard bounce.');
+        });
+
         it('throws when Postmark returns non-OK HTTP response', async () => {
             fetch.mockResolvedValueOnce({
                 ok: false,
