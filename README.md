@@ -170,6 +170,8 @@ Local development requires the Netlify CLI and a MongoDB instance.
    npm run repl prod   # connects using .env
    ```
 
+   `userExchangeData()`, `latestExchangeResults()`, `allExchangeResults()` and their `Organized` variants accept an exchange ID, or the email or name of a participant or organizer.
+
 3. **Start the dev server** in another terminal:
 
    ```bash

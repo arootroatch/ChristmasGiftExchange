@@ -6,7 +6,7 @@ import {sendBatchEmails} from "../shared/giverNotification.mjs";
 import {getUsersCollection, getExchangesCollection} from "../shared/db.mjs";
 import {logger} from "../shared/logger.mjs";
 import {logEmailFailures} from "../shared/emailFailures.mjs";
-import {upsertParticipants} from "../shared/participants.mjs";
+import {removeUnusedUsers, upsertParticipants} from "../shared/participants.mjs";
 
 const requestSchema = z.object({
     exchangeId: z.string(),
@@ -54,8 +54,8 @@ function hasDuplicateEmails(participants) {
     return new Set(participants.map(p => p.email)).size !== participants.length;
 }
 
-// Links the exchange to users with the corrected emails. The old users are never edited:
-// they may be someone else's account, or belong to other exchanges.
+// Links the exchange to users with the corrected emails, then removes the mistyped users.
+// Old users are never edited: one may be someone else's account, with its own sessions and data.
 async function saveCorrections(exchange, participantUsers, correctedParticipants) {
     const changed = correctedParticipants.filter((p, i) => p.email !== participantUsers[i].email);
     if (changed.length === 0) return;
@@ -72,6 +72,7 @@ async function saveCorrections(exchange, participantUsers, correctedParticipants
         assignments: exchange.assignments.map(a => ({giverId: relink(a.giverId), recipientId: relink(a.recipientId)})),
         houses: exchange.houses.map(h => ({...h, members: h.members.map(relink)})),
     }});
+    await removeUnusedUsers(participantUsers.filter(u => newIds.has(u._id.toString())).map(u => u._id));
 }
 
 function buildSendResult(total, emailsFailed, undeliverableEmails) {

@@ -1,6 +1,6 @@
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {setupMongo, teardownMongo, cleanCollections} from '../shared/mongoSetup.js';
-import {makeUser, alex, whitney, hunter, threePersonExchange, seedUsers, seedExchange, findUser, findExchange} from '../shared/testData.js';
+import {makeUser, alex, whitney, hunter, makeExchange, makeLinkExchange, makeResultsExchange, threePersonExchange, seedUsers, seedExchange, findUser, findExchange} from '../shared/testData.js';
 import {authCookie, buildEvent} from '../shared/specHelper.js';
 
 vi.mock('../../netlify/shared/logger.mjs');
@@ -43,7 +43,7 @@ describe('api-giver-retry-post', () => {
     });
 
     afterEach(async () => {
-        await cleanCollections(db, 'users', 'exchanges', 'rateLimits');
+        await cleanCollections(db, 'users', 'exchanges', 'linkExchanges', 'resultsExchanges', 'rateLimits');
     });
 
     afterAll(async () => {
@@ -255,13 +255,12 @@ describe('api-giver-retry-post', () => {
             expect(sentMessages()[0].HtmlBody).toContain('Hunter');
         });
 
-        it('links the exchange to a user with the new address, leaving the old user alone', async () => {
+        it('links the exchange to a user with the new address', async () => {
             mockBatchResponse(['whitney@fixed.com']);
             await postRetry({corrections: [{from: 'whitney@test.com', to: 'whitney@fixed.com'}]});
 
             const corrected = await findUser(db, {email: 'whitney@fixed.com'});
             expect(corrected.name).toBe('Whitney');
-            expect(await findUser(db, {_id: whitney._id})).toEqual(whitney);
 
             const saved = await findExchange(db, {exchangeId: exchange.exchangeId});
             expect(saved.participants).toEqual([alex._id, corrected._id, hunter._id]);
@@ -291,6 +290,39 @@ describe('api-giver-retry-post', () => {
             mockBatchResponse(['whitney@fixed.com']);
             expect((await postRetry({corrections})).statusCode).toBe(200);
             expect(sentMessages().map(m => m.To)).toEqual(['whitney@fixed.com']);
+        });
+
+        describe('the user with the mistyped address', () => {
+            const correctWhitney = async () => {
+                mockBatchResponse(['whitney@fixed.com']);
+                await postRetry({corrections: [{from: 'whitney@test.com', to: 'whitney@fixed.com'}]});
+            };
+            const oldUser = () => findUser(db, {_id: whitney._id});
+
+            it('is removed when nothing else uses it', async () => {
+                await correctWhitney();
+                expect(await oldUser()).toBeNull();
+            });
+
+            it.each([
+                ['participates in another exchange', 'exchanges', () => makeExchange({participants: [whitney._id]})],
+                ['organized another exchange', 'exchanges', () => makeExchange({organizer: whitney._id})],
+                ['organized a link exchange', 'linkExchanges', () => makeLinkExchange({organizer: whitney._id})],
+                ['organized a results exchange', 'resultsExchanges', () => makeResultsExchange({organizer: whitney._id})],
+            ])('is kept when it %s', async (_, collection, makeDoc) => {
+                await db.collection(collection).insertOne(makeDoc());
+                await correctWhitney();
+                expect(await oldUser()).toEqual(whitney);
+            });
+
+            it.each([
+                ['wishlists', [{url: 'https://example.com/list', title: 'List'}]],
+                ['wishItems', [{url: 'https://example.com/item', title: 'Item', price: 0}]],
+            ])('is kept when it has %s', async (field, value) => {
+                await db.collection('users').updateOne({_id: whitney._id}, {$set: {[field]: value}});
+                await correctWhitney();
+                expect(await oldUser()).toEqual({...whitney, [field]: value});
+            });
         });
     });
 });

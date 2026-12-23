@@ -15,7 +15,7 @@ description: Backend architecture for Netlify serverless functions + MongoDB —
 - **rateLimit.mjs** — `checkRateLimit(ip, endpoint, config)` IP-based rate limiting via MongoDB
 - **giverNotification.mjs** — `forEachGiverOf(user, callback)` iterates exchanges to find givers of a recipient; `sendNotificationEmail(template, to, subject, params)` sends via Postmark
 - **emailFailures.mjs** — `logEmailFailures(action, context, result)` warns for undeliverable addresses (Postmark 406), and logs an error (which alerts the admin) for other failures
-- **participants.mjs** — `upsertParticipants(usersCol, participants)` finds or creates a user per participant email
+- **participants.mjs** — `upsertParticipants(usersCol, participants)` finds or creates a user per participant email; `removeUnusedUsers(userIds)` deletes users with no exchanges and no wishlist
 - **emailDispatch.mjs** — Postmark API integration for sending emails
 - **links.mjs** — URL builder helpers for email links
 - **multimethod.mjs** — Multiple dispatch utility
