@@ -11,6 +11,11 @@ src/
   Snackbar.js            # Shared toast notification component
   CookieBanner.js        # Cookie consent banner
   authGate.js            # Auth gate UI (email verification code flow)
+  admin/
+    index.js             # Admin portal entry point and section wiring
+    userSearch.js        # Debounced user search shared by the Users and Emails sections
+    usersSection.js      # Search users, view as user
+    emailsSection.js     # Correct a person's address, preview and resend their emails
   utils.js               # DOM helpers (selectElement, click, addEventListener, pushHTML, unshiftHTML, escape, escapeAttr, apiFetch)
   vitePageRoutes.js      # Vite plugin for multi-page build
   vitePrerenderPlugin.js # Vite plugin for prerendering pages
@@ -61,6 +66,9 @@ netlify/
     rateLimit.mjs      # IP-based rate limiting via MongoDB
     giverNotification.mjs # Giver notification loop + email sending
     emailDispatch.mjs  # Postmark API integration
+    emailTemplates.mjs # Template name to module map + renderEmail
+    resendableEmails.mjs # Rebuilds emails from saved exchanges for resending
+    emailCorrection.mjs # Corrects a user's email, merging accounts when the address is taken
     links.mjs          # URL builder helpers for email links
     multimethod.mjs    # Multiple dispatch utility
     db.mjs             # MongoDB connection + collection getters
@@ -92,6 +100,9 @@ netlify/
     api-giver-retry-post.mjs   # Retry failed email sends
     api-recipient-get.mjs      # Lookup recipient by giver email
     api-email-preview-get.mjs  # Email template preview (dev)
+    api-admin-email-options-get.mjs # Emails that can be resent to a user (admin)
+    api-admin-email-preview-get.mjs # Preview a resend and its address correction (admin)
+    api-admin-email-post.mjs   # Correct the address if needed, then resend (admin)
     get_name.mjs               # Legacy: get recipient name
     postToDb.mjs               # Legacy: store exchange data
 
