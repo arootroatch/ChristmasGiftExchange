@@ -4,6 +4,8 @@ import {badRequest, ok} from "../shared/responses.mjs";
 import {sendBatchEmails} from "../shared/giverNotification.mjs";
 import {sendOrganizerGuide} from "../shared/organizerNotification.mjs";
 import {logger} from "../shared/logger.mjs";
+import {logEmailFailures} from "../shared/emailFailures.mjs";
+import {upsertParticipants} from "../shared/participants.mjs";
 import {z} from "zod";
 import {emailInputSchema} from "../shared/email.mjs";
 
@@ -68,24 +70,6 @@ const exchangePostRequestSchema = z.object({
 }).check(validateAssignmentNamesExist)
   .check(validateUniqueEmails);
 
-async function upsertParticipants(usersCol, participants) {
-    const userMap = {};
-    for (const participant of participants) {
-        userMap[participant.name] = await usersCol.findOneAndUpdate(
-          {email: participant.email},
-          {
-              $set: {name: participant.name, email: participant.email},
-              $setOnInsert: {
-                  wishlists: [],
-                  wishItems: [],
-              },
-          },
-          {upsert: true, returnDocument: "after"}
-        );
-    }
-    return userMap;
-}
-
 function buildExchangeDoc(exchangeId, isSecretSanta, houses, participants, assignments, userMap) {
     return {
         exchangeId,
@@ -130,7 +114,7 @@ export const handler = apiHandler("POST", async (event) => {
         userByEmail[p.email] = userMap[p.name];
     });
 
-    const {emailsFailed, failures} = await sendBatchEmails(data.participants, data.assignments, userByEmail, data.exchangeId);
+    const {emailsFailed, undeliverableEmails, failures} = await sendBatchEmails(data.participants, data.assignments, userByEmail, data.exchangeId);
     await sendOrganizerGuide({
         user: event.user,
         mode: data.isSecretSanta ? "secret-santa" : "quick-match",
@@ -139,9 +123,7 @@ export const handler = apiHandler("POST", async (event) => {
     });
 
     logger.info("Exchange created", {endpoint: requestEndpoint(event), ip: event.ip, exchangeId: data.exchangeId, participantCount: data.participants.length});
-    if (emailsFailed.length > 0) {
-        await logger.error("Exchange email send failures", {endpoint: requestEndpoint(event), ip: event.ip, exchangeId: data.exchangeId, emailsFailed: failures});
-    }
+    await logEmailFailures("Exchange created", {endpoint: requestEndpoint(event), ip: event.ip, exchangeId: data.exchangeId}, {failures, undeliverableEmails});
 
-    return ok({...buildResponse(data.exchangeId, data.participants), emailsFailed});
+    return ok({...buildResponse(data.exchangeId, data.participants), emailsFailed, undeliverableEmails});
 }, {auth: true, maxRequests: 30, windowMs: 60000});

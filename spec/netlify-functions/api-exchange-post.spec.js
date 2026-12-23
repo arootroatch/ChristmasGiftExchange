@@ -359,12 +359,19 @@ describe('api-exchange-post', () => {
             expect(JSON.parse(response.body).emailsFailed).toEqual(['whitney@test.com']);
         });
 
-        it('logs each rejected address with the Postmark reason', async () => {
+        it('returns undeliverable addresses separately', async () => {
+            const response = await postWithRejection();
+            expect(JSON.parse(response.body).undeliverableEmails).toEqual(['whitney@test.com']);
+        });
+
+        it('warns with the Postmark reason, without raising an error', async () => {
+            vi.mocked(logger.error).mockClear();
             await postWithRejection();
-            expect(vi.mocked(logger.error)).toHaveBeenCalledWith('Exchange email send failures', expect.objectContaining({
+            expect(vi.mocked(logger.warn)).toHaveBeenCalledWith('Exchange created: undeliverable addresses', expect.objectContaining({
                 exchangeId: 'test-exchange-123',
                 emailsFailed: [{email: 'whitney@test.com', errorCode: 406, message: 'Inactive recipient'}],
             }));
+            expect(vi.mocked(logger.error)).not.toHaveBeenCalled();
         });
     });
 
