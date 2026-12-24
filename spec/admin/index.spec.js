@@ -45,10 +45,10 @@ async function loadMain(url) {
 describe('Admin portal', () => {
   beforeEach(() => stubFetch());
 
-  it('renders Dashboard, Logs and Users nav items after login', async () => {
+  it('renders Dashboard, Logs, Users and Emails nav items after login', async () => {
     await loadMain();
     const items = [...document.querySelectorAll('.nav-item')].map(i => i.textContent);
-    expect(items).toEqual(['Dashboard', 'Logs', 'Users']);
+    expect(items).toEqual(['Dashboard', 'Logs', 'Users', 'Emails']);
   });
 
   it('shows the dashboard section by default at /admin', async () => {
@@ -70,6 +70,12 @@ describe('Admin portal', () => {
     await loadMain('http://localhost/admin/users');
     expect(document.querySelector('#section-users').hidden).toBe(false);
     expect(document.querySelector('#section-logs').hidden).toBe(true);
+  });
+
+  it('shows the emails section at /admin/emails', async () => {
+    await loadMain('http://localhost/admin/emails');
+    expect(document.querySelector('#section-emails').hidden).toBe(false);
+    expect(document.querySelector('#emails-search')).not.toBeNull();
   });
 
   it('clicking Users pushes /admin/users', async () => {

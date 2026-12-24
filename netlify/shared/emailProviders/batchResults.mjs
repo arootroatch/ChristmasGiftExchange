@@ -1,5 +1,5 @@
 // Postmark can leave the address blank in its inactive-recipient message ("Found inactive addresses: .").
-function fillBlankAddress(message, email) {
+export function fillBlankAddress(message, email) {
     return message?.replace("inactive addresses: .", () => `inactive addresses: ${email}.`);
 }
 

@@ -6,6 +6,8 @@ import {sendBatchNotificationEmails} from "./emailDispatch.mjs";
 import "./emailProviders/dev.mjs";
 import "./emailProviders/postmark.mjs";
 
+export const RECIPIENT_SUBJECT = "Your gift exchange recipient name has arrived!";
+
 export async function forEachGiverOf(recipientUser, callback) {
     const exchangesCol = await getExchangesCollection();
     const usersCol = await getUsersCollection();
@@ -33,7 +35,7 @@ export async function sendBatchEmails(participants, assignments, _userByEmail, _
         return {
             to: participant.email,
             templateName: "secret-santa",
-            subject: "Your gift exchange recipient name has arrived!",
+            subject: RECIPIENT_SUBJECT,
             parameters: {
                 name: assignment.giver,
                 recipient: assignment.recipient,
