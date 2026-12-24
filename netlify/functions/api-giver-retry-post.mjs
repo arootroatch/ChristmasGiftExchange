@@ -6,7 +6,7 @@ import {sendBatchEmails} from "../shared/giverNotification.mjs";
 import {getUsersCollection, getExchangesCollection} from "../shared/db.mjs";
 import {logger} from "../shared/logger.mjs";
 import {logEmailFailures} from "../shared/emailFailures.mjs";
-import {removeUnusedUsers, upsertParticipants} from "../shared/participants.mjs";
+import {removeUnusedUsers, upsertParticipant} from "../shared/participants.mjs";
 
 const requestSchema = z.object({
     exchangeId: z.string(),
@@ -18,9 +18,10 @@ function buildIdToUser(users) {
     return Object.fromEntries(users.map(u => [u._id.toString(), u]));
 }
 
-function resolveAssignments(assignments, idToUser) {
+function resolveAssignments(assignments, idToUser, correct) {
     return assignments.map(a => ({
         giver: idToUser[a.giverId.toString()]?.name,
+        giverEmail: correct(idToUser[a.giverId.toString()]?.email),
         recipient: idToUser[a.recipientId.toString()]?.name,
     }));
 }
@@ -37,10 +38,9 @@ function applyEmailFilter(participants, assignments, emails) {
     }
     const filterSet = new Set(emails);
     const filtered = participants.filter(p => filterSet.has(p.email));
-    const filterNames = new Set(filtered.map(p => p.name));
     return {
         participants: filtered,
-        assignments: assignments.filter(a => filterNames.has(a.giver)),
+        assignments: assignments.filter(a => filterSet.has(a.giverEmail)),
     };
 }
 
@@ -57,13 +57,16 @@ function hasDuplicateEmails(participants) {
 // Links the exchange to users with the corrected emails, then removes the mistyped users.
 // Old users are never edited: one may be someone else's account, with its own sessions and data.
 async function saveCorrections(exchange, participantUsers, correctedParticipants) {
-    const changed = correctedParticipants.filter((p, i) => p.email !== participantUsers[i].email);
-    if (changed.length === 0) return;
+    const usersCol = await getUsersCollection();
+    const newIds = new Map();
+    for (const [i, participant] of correctedParticipants.entries()) {
+        const oldUser = participantUsers[i];
+        if (participant.email === oldUser.email) continue;
+        const newUser = await upsertParticipant(usersCol, participant);
+        newIds.set(oldUser._id.toString(), newUser._id);
+    }
+    if (newIds.size === 0) return;
 
-    const userByName = await upsertParticipants(await getUsersCollection(), changed);
-    const newIds = new Map(participantUsers
-        .filter((u, i) => u.email !== correctedParticipants[i].email)
-        .map(u => [u._id.toString(), userByName[u.name]._id]));
     const relink = id => newIds.get(id.toString()) ?? id;
 
     const exchangesCol = await getExchangesCollection();
@@ -105,10 +108,10 @@ export const handler = apiHandler("POST", async (event) => {
     const participantUsers = await lookupParticipantUsers(exchange.assignments);
     const idToUser = buildIdToUser(participantUsers);
     const allParticipants = toParticipantList(participantUsers);
-    const allAssignments = resolveAssignments(exchange.assignments, idToUser);
 
     const {corrections = []} = data;
     const {correct, participants: correctedParticipants} = correctEmails(allParticipants, corrections);
+    const allAssignments = resolveAssignments(exchange.assignments, idToUser, correct);
     if (hasDuplicateEmails(correctedParticipants)) return badRequest("Each participant must have a unique email address");
 
     const targetEmails = data.participantEmails ?? (corrections.length > 0 ? corrections.map(c => c.from) : null);

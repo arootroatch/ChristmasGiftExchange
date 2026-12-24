@@ -236,6 +236,55 @@ describe('api-giver-retry-post', () => {
         });
     });
 
+    describe('when two participants have the same name', () => {
+        beforeEach(async () => {
+            await db.collection('users').updateOne({_id: hunter._id}, {$set: {name: 'Whitney'}});
+        });
+
+        async function postRetry(body = {}) {
+            return handler(buildEvent('POST', {
+                body: {exchangeId: exchange.exchangeId, ...body},
+                headers: {cookie: await authCookie(alex._id)},
+            }));
+        }
+
+        const sentMessages = () => JSON.parse(mockFetch.mock.calls[0][1].body);
+
+        it('sends each of them their own recipient', async () => {
+            mockBatchResponse(['alex@test.com', 'whitney@test.com', 'hunter@test.com']);
+            await postRetry();
+
+            expect(sentMessages().map(m => m.To)).toEqual(['alex@test.com', 'whitney@test.com', 'hunter@test.com']);
+            expect(sentMessages()[2].HtmlBody).toContain('Alex');
+        });
+
+        it('emails only the one that was asked for', async () => {
+            mockBatchResponse(['hunter@test.com']);
+            await postRetry({participantEmails: ['hunter@test.com']});
+
+            expect(sentMessages().map(m => m.To)).toEqual(['hunter@test.com']);
+        });
+
+        it('keeps them as separate users when both addresses are corrected', async () => {
+            mockBatchResponse(['whitney@fixed.com', 'hunter@fixed.com']);
+            await postRetry({corrections: [
+                {from: 'whitney@test.com', to: 'whitney@fixed.com'},
+                {from: 'hunter@test.com', to: 'hunter@fixed.com'},
+            ]});
+
+            const newWhitney = await findUser(db, {email: 'whitney@fixed.com'});
+            const newHunter = await findUser(db, {email: 'hunter@fixed.com'});
+            const saved = await findExchange(db, {exchangeId: exchange.exchangeId});
+            expect(saved.participants).toEqual([alex._id, newWhitney._id, newHunter._id]);
+            expect(saved.assignments).toEqual([
+                {giverId: alex._id, recipientId: newWhitney._id},
+                {giverId: newWhitney._id, recipientId: newHunter._id},
+                {giverId: newHunter._id, recipientId: alex._id},
+            ]);
+            expect(sentMessages().map(m => m.To)).toEqual(['whitney@fixed.com', 'hunter@fixed.com']);
+        });
+    });
+
     describe('corrections', () => {
         async function postRetry(body) {
             return handler(buildEvent('POST', {

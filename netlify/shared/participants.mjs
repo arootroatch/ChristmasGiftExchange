@@ -5,21 +5,26 @@ import {
     getUsersCollection,
 } from "./db.mjs";
 
-// Finds or creates a user per participant email. Returns users keyed by participant name.
+// Finds or creates the user with this email, and gives them this name.
+export async function upsertParticipant(usersCol, {name, email}) {
+    return usersCol.findOneAndUpdate(
+      {email},
+      {
+          $set: {name, email},
+          $setOnInsert: {
+              wishlists: [],
+              wishItems: [],
+          },
+      },
+      {upsert: true, returnDocument: "after"}
+    );
+}
+
+// Returns users keyed by participant name, so names must be unique.
 export async function upsertParticipants(usersCol, participants) {
     const userMap = {};
     for (const participant of participants) {
-        userMap[participant.name] = await usersCol.findOneAndUpdate(
-          {email: participant.email},
-          {
-              $set: {name: participant.name, email: participant.email},
-              $setOnInsert: {
-                  wishlists: [],
-                  wishItems: [],
-              },
-          },
-          {upsert: true, returnDocument: "after"}
-        );
+        userMap[participant.name] = await upsertParticipant(usersCol, participant);
     }
     return userMap;
 }
