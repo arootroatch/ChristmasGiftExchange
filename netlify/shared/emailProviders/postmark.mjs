@@ -1,32 +1,18 @@
 import {sendNotificationEmail, sendBatchNotificationEmails} from "../emailDispatch.mjs";
-import {INACTIVE_RECIPIENT, toBatchResult} from "./batchResults.mjs";
+import {renderEmail} from "../emailTemplates.mjs";
+import {INACTIVE_RECIPIENT, fillBlankAddress, toBatchResult} from "./batchResults.mjs";
 
-function isInactiveRecipient(responseBody) {
+// Null when the body isn't Postmark's JSON, such as a gateway error page.
+function parseFailure(responseBody) {
     try {
-        return JSON.parse(responseBody).ErrorCode === INACTIVE_RECIPIENT;
+        return JSON.parse(responseBody);
     } catch {
-        return false;
+        return null;
     }
 }
 
-const templateModules = {
-    "secret-santa": () => import("../emails/secretSanta.mjs"),
-    "results-summary": () => import("../emails/resultsSummary.mjs"),
-    "wishlist-notification": () => import("../emails/wishlistNotification.mjs"),
-    "contact-info": () => import("../emails/contactInfo.mjs"),
-    "error-alert": () => import("../emails/errorAlert.mjs"),
-    "verification-code": () => import("../emails/verificationCode.mjs"),
-    "organizer-guide": () => import("../emails/organizerGuide.mjs"),
-};
-
 sendNotificationEmail.defmethod("postmark", async (templateName, to, subject, parameters) => {
-    const loadModule = templateModules[templateName];
-    if (!loadModule) {
-        throw new Error(`Unknown email template: ${templateName}`);
-    }
-
-    const templateModule = await loadModule();
-    const htmlBody = templateModule.render(parameters);
+    const htmlBody = await renderEmail(templateName, parameters);
 
     const response = await fetch("https://api.postmarkapp.com/email", {
         method: "POST",
@@ -46,21 +32,20 @@ sendNotificationEmail.defmethod("postmark", async (templateName, to, subject, pa
     if (!response.ok) {
         const body = await response.text();
         const error = new Error(`Email send failed (${response.status}): ${templateName} to ${to} — ${body}`);
-        error.inactiveRecipient = isInactiveRecipient(body);
+        const failure = parseFailure(body);
+        error.inactiveRecipient = failure?.ErrorCode === INACTIVE_RECIPIENT;
+        error.reason = fillBlankAddress(failure?.Message, to);
         throw error;
     }
 });
 
 sendBatchNotificationEmails.defmethod("postmark", async (messages) => {
-    const postmarkMessages = await Promise.all(messages.map(async (m) => {
-        const templateModule = await templateModules[m.templateName]();
-        return {
-            From: "alex@gift-exchange-generator.com",
-            To: m.to,
-            Subject: m.subject,
-            HtmlBody: templateModule.render(m.parameters),
-        };
-    }));
+    const postmarkMessages = await Promise.all(messages.map(async (m) => ({
+        From: "alex@gift-exchange-generator.com",
+        To: m.to,
+        Subject: m.subject,
+        HtmlBody: await renderEmail(m.templateName, m.parameters),
+    })));
 
     const response = await fetch("https://api.postmarkapp.com/email/batch", {
         method: "POST",

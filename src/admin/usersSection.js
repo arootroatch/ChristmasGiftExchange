@@ -1,7 +1,6 @@
 import * as snackbar from '../Snackbar.js';
 import {escape, selectElement} from '../utils.js';
-
-const SEARCH_DEBOUNCE_MS = 300;
+import {initUserSearch} from './userSearch.js';
 
 function usersLayout() {
     return `
@@ -75,43 +74,12 @@ async function viewAs(userId) {
     window.location.href = '/dashboard';
 }
 
-let latestRequest = 0;
-
-async function loadUsers(q) {
-    const requestId = ++latestRequest;
-    const target = selectElement('#users-container');
-    let res;
-    try {
-        res = await fetch(`/.netlify/functions/api-admin-users-get?q=${encodeURIComponent(q)}`);
-    } catch {
-        if (requestId === latestRequest) snackbar.showError('Failed to load users');
-        return;
-    }
-    if (requestId !== latestRequest) return;
-    if (res.status === 403) {
-        target.innerHTML = '<div class="admin-empty">Access denied.</div>';
-        return;
-    }
-    if (!res.ok) {
-        snackbar.showError('Failed to load users');
-        return;
-    }
-    const {users} = await res.json();
-    if (requestId !== latestRequest) return;
-    target.innerHTML = usersTable(users);
-}
-
 export function render(container) {
     container.innerHTML = usersLayout();
-    const input = selectElement('#users-search');
-    let timer;
-    input.addEventListener('input', () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => loadUsers(input.value.trim()), SEARCH_DEBOUNCE_MS);
-    });
-    selectElement('#users-container').addEventListener('click', (e) => {
+    const results = selectElement('#users-container');
+    results.addEventListener('click', (e) => {
         const button = e.target.closest('[data-user-id]');
         if (button && !button.disabled) viewAs(button.dataset.userId);
     });
-    loadUsers('');
+    initUserSearch({input: selectElement('#users-search'), container: results, renderUsers: usersTable});
 }

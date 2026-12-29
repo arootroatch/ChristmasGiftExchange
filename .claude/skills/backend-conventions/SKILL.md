@@ -7,7 +7,7 @@ description: Backend architecture for Netlify serverless functions + MongoDB —
 
 ## Shared Modules (`netlify/shared/`)
 
-- **middleware.mjs** — `apiHandler(method, fn, rateLimitConfig?)` wraps handlers with method check, origin validation, optional rate limiting, error alerting + try/catch; `validateBody(schema, event)` parses request body against Zod schema; `requireAuth(event)` verifies JWT session cookie and attaches `event.user`
+- **middleware.mjs** — `apiHandler(method, fn, rateLimitConfig?)` wraps handlers with method check, origin validation, optional rate limiting, error alerting + try/catch; `validateBody(schema, event)` parses request body against Zod schema; `validateQuery(schema, event)` does the same for the query string; `requireAuth(event)` verifies JWT session cookie and attaches `event.user`
 - **errorContext.mjs** — `buildErrorContext(event, error)` gathers request details for error alerts and logs, redacting sensitive fields. Add any new sensitive body field to its redaction lists
 - **responses.mjs** — HTTP response helpers: `ok()`, `okWithHeaders()`, `badRequest()`, `unauthorized()`, `forbidden()`, `notFound()`, `serverError()`, `tooManyRequests()`, `methodNotAllowed()`
 - **jwt.mjs** — `signSession(userId)` creates signed JWT; `verifySession(token)` validates it; `buildSessionCookie(jwt)` / `clearSessionCookie()` build Set-Cookie header values; `parseCookies(cookieHeader)` parses cookie string to object
@@ -17,6 +17,9 @@ description: Backend architecture for Netlify serverless functions + MongoDB —
 - **emailFailures.mjs** — `logEmailFailures(action, context, result)` warns for undeliverable addresses (Postmark 406), and logs an error (which alerts the admin) for other failures
 - **participants.mjs** — `upsertParticipants(usersCol, participants)` finds or creates a user per participant email; `removeUnusedUsers(userIds)` deletes users with no exchanges and no wishlist
 - **emailDispatch.mjs** — Postmark API integration for sending emails
+- **emailTemplates.mjs** — `renderEmail(templateName, params)`; register new templates here
+- **resendableEmails.mjs** — `listResendOptions(user)` and `buildResendEmail({user, exchangeId, mode, template})` rebuild emails from saved exchanges. An `exchangeId` can exist in more than one collection, so `mode` is required
+- **emailCorrection.mjs** — `planEmailCorrection(user, email)` (read-only) and `applyEmailCorrection(user, email, plan)`; merges accounts when the address is taken. Any new collection that stores user IDs must be added to its merge
 - **links.mjs** — URL builder helpers for email links
 - **multimethod.mjs** — Multiple dispatch utility
 - **db.mjs** — MongoDB connection (`apiHandler` retries a failed connection once per request) + collection getters (`getUsersCollection`, `getExchangesCollection`, `getLegacyCollection`, `getAuthCodesCollection`)
@@ -72,6 +75,11 @@ All `api-*` endpoints use `apiHandler` wrapper and Zod validation:
 - **api-wishlist-email-post.mjs** — Sends wishlist link emails
 - **api-user-contact-post.mjs** — Emails contact info to givers (not stored in DB)
 - **api-giver-retry-post.mjs** — Retries failed email sends for an exchange; optional `corrections: [{from, to}]` relinks the exchange to users with the corrected emails
+
+### Admin Endpoints (use `admin: true`)
+- **api-admin-email-options-get.mjs** — Lists the emails that can be resent to a user
+- **api-admin-email-preview-get.mjs** — Renders a resend; with `email`, also reports what correcting the address would do
+- **api-admin-email-post.mjs** — Corrects the address if it changed (merges need `confirmedMerge`), then sends. Returns 502 with Postmark's reason if the send fails; the correction stays
 
 ### Public Endpoints
 - **api-exchange-post.mjs** — Creates exchange with participants, assignments, houses. Upserts users by email.
