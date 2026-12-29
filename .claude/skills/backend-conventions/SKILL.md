@@ -14,6 +14,8 @@ description: Backend architecture for Netlify serverless functions + MongoDB —
 - **authCodes.mjs** — `generateAndStoreCode(email)` creates 8-digit HMAC-hashed verification code in MongoDB (10min TTL, 5 attempt limit); `verifyCode(email, code)` validates and marks used
 - **rateLimit.mjs** — `checkRateLimit(ip, endpoint, config)` IP-based rate limiting via MongoDB
 - **giverNotification.mjs** — `forEachGiverOf(user, callback)` iterates exchanges to find givers of a recipient; `sendNotificationEmail(template, to, subject, params)` sends via Postmark
+- **emailFailures.mjs** — `logEmailFailures(action, context, result)` warns for undeliverable addresses (Postmark 406), and logs an error (which alerts the admin) for other failures
+- **participants.mjs** — `upsertParticipants(usersCol, participants)` finds or creates a user per participant email; `removeUnusedUsers(userIds)` deletes users with no exchanges and no wishlist
 - **emailDispatch.mjs** — Postmark API integration for sending emails
 - **emailTemplates.mjs** — `renderEmail(templateName, params)`; register new templates here
 - **resendableEmails.mjs** — `listResendOptions(user)` and `buildResendEmail({user, exchangeId, mode, template})` rebuild emails from saved exchanges. An `exchangeId` can exist in more than one collection, so `mode` is required
@@ -72,7 +74,7 @@ All `api-*` endpoints use `apiHandler` wrapper and Zod validation:
 - **api-results-email-post.mjs** — Sends result emails for an exchange (organizer only)
 - **api-wishlist-email-post.mjs** — Sends wishlist link emails
 - **api-user-contact-post.mjs** — Emails contact info to givers (not stored in DB)
-- **api-giver-retry-post.mjs** — Retries failed email sends for an exchange
+- **api-giver-retry-post.mjs** — Retries failed email sends for an exchange; optional `corrections: [{from, to}]` relinks the exchange to users with the corrected emails
 
 ### Admin Endpoints (use `admin: true`)
 - **api-admin-email-options-get.mjs** — Lists the emails that can be resent to a user

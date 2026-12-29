@@ -1,8 +1,6 @@
 import {sendNotificationEmail, sendBatchNotificationEmails} from "../emailDispatch.mjs";
 import {renderEmail} from "../emailTemplates.mjs";
-import {fillBlankAddress, toBatchResult} from "./batchResults.mjs";
-
-const INACTIVE_RECIPIENT = 406;
+import {INACTIVE_RECIPIENT, fillBlankAddress, toBatchResult} from "./batchResults.mjs";
 
 // Null when the body isn't Postmark's JSON, such as a gateway error page.
 function parseFailure(responseBody) {

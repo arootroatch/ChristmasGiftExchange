@@ -69,6 +69,8 @@ netlify/
     emailTemplates.mjs # Template name to module map + renderEmail
     resendableEmails.mjs # Rebuilds emails from saved exchanges for resending
     emailCorrection.mjs # Corrects a user's email, merging accounts when the address is taken
+    emailFailures.mjs  # Logs batch email failures (warn if undeliverable, error otherwise)
+    participants.mjs   # Finds or creates users for exchange participants
     links.mjs          # URL builder helpers for email links
     multimethod.mjs    # Multiple dispatch utility
     db.mjs             # MongoDB connection + collection getters

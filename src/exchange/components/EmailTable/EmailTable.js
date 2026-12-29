@@ -1,5 +1,5 @@
 import {ExchangeEvents as Events, exchangeEvents as stateEvents, getExchangePayload, completeExchange} from "../../state.js";
-import {addEventListener, pushHTML, selectElement, setLoadingState, escapeAttr, apiFetch} from "../../../utils.js";
+import {addEventListener, pushHTML, selectElement, setLoadingState, clearLoadingState, escapeAttr, apiFetch} from "../../../utils.js";
 import {showError} from "../../../Snackbar.js";
 import {removeFailedEmails, showFailedEmails, resetRetryCount} from "./FailedEmails.js";
 import {showConfirmation, removeAll as removeAllSendResults} from "./SendResults.js";
@@ -149,6 +149,7 @@ function handleEmailResponse(data, payload) {
   hideEmailTable();
   if (data.emailsFailed && data.emailsFailed.length > 0) {
     showFailedEmails(data.emailsFailed, payload, {
+      undeliverableEmails: data.undeliverableEmails,
       onBack: (failedParticipants, failedAssignments) =>
         renderWithSubset(failedParticipants, failedAssignments),
     });
@@ -176,13 +177,19 @@ async function submitSubsetEmails(event, originalParticipants, originalAssignmen
   const emails = validateAndCollectEmails(event);
   if (!emails) return;
   const participants = mergeEmails(originalParticipants, emails);
-  const payload = {exchangeId: getExchangePayload().exchangeId, participants, assignments: originalAssignments};
+  const {exchangeId} = getExchangePayload();
+  const corrections = originalParticipants
+    .map((p, i) => ({from: p.email, to: participants[i].email}))
+    .filter(({from, to}) => from !== to);
 
   await apiFetch("/.netlify/functions/api-giver-retry-post", {
     method: "POST",
-    body: payload,
-    onSuccess: (data) => handleEmailResponse(data, payload),
-    onError: (msg) => showError(msg),
+    body: {exchangeId, participantEmails: originalParticipants.map(p => p.email), corrections},
+    onSuccess: (data) => handleEmailResponse(data, {exchangeId, participants, assignments: originalAssignments}),
+    onError: (msg) => {
+      clearLoadingState(`#${submitEmailsId}`);
+      showError(msg);
+    },
     fallbackMessage: "Failed to submit emails. Please try again.",
   });
 }

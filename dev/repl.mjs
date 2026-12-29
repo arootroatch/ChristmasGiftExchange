@@ -3,6 +3,7 @@ import repl from "node:repl";
 import readline from "node:readline";
 import fs from "node:fs";
 import {dashboardPath} from "../netlify/shared/links.mjs";
+import {lookupExchanges, exchangeLines} from "./exchangeLookup.mjs";
 
 const ENV_FILES = {
     dev: ".env.local",
@@ -30,30 +31,16 @@ async function findOne(collection, query = {}) {
     return collection.findOne(query);
 }
 
-function userExchangeData(r, db, queryOrEmail) {
-    const base = "http://localhost:8888";
-    const query = typeof queryOrEmail === "string" ? {email: queryOrEmail} : queryOrEmail;
+function printLookup(r, db, input, options, printUserExchange) {
     (async () => {
-        const usersCol = db.collection("users");
-        const user = await usersCol.findOne(query);
-        if (!user) { console.log("User not found"); return; }
-        const exs = await db.collection("exchanges").find({participants: user._id}).toArray();
-
-        console.log(`\n${user.name} (${user.email})`);
-        console.log(`  Exchanges: ${exs.length}`);
-        console.log(`  Dashboard: ${base}${dashboardPath()}`);
-
-        for (const ex of exs) {
-            console.log(`\n  Exchange: ${ex.exchangeId}`);
-            const giverAssignment = ex.assignments.find(a => a.giverId.equals(user._id));
-            if (giverAssignment) {
-                const recipient = await usersCol.findOne({_id: giverAssignment.recipientId});
-                console.log(`    Recipient: ${recipient.name}`);
-            }
-            const recipientAssignment = ex.assignments.find(a => a.recipientId.equals(user._id));
-            if (recipientAssignment) {
-                const giver = await usersCol.findOne({_id: recipientAssignment.giverId});
-                console.log(`    Secret Santa: ${giver.name}`);
+        const matches = await lookupExchanges(db, input, options);
+        if (matches.length === 0) console.log("No exchange or user found");
+        for (const {user, exchanges} of matches) {
+            if (user) console.log(`\n${user.name} (${user.email})`);
+            if (exchanges.length === 0) console.log("  No exchanges");
+            for (const ex of exchanges) {
+                if (user && printUserExchange) await printUserExchange(user, ex);
+                else console.log((await exchangeLines(db, ex)).join("\n"));
             }
         }
         console.log();
@@ -61,42 +48,27 @@ function userExchangeData(r, db, queryOrEmail) {
         .finally(() => r.displayPrompt());
 }
 
-async function printExchangeAssignments(usersCol, ex) {
-    const people = await usersCol.find({_id: {$in: [...ex.participants, ex.organizer].filter(Boolean)}}).toArray();
-    const nameOf = (id) => {
-        const u = people.find(p => p._id.equals(id));
-        return u ? `${u.name} <${u.email}>` : id.toString();
-    };
+function userExchangeData(r, db, input) {
+    const usersCol = db.collection("users");
+    const nameOf = async (id) => (await usersCol.findOne({_id: id}))?.name ?? id.toString();
 
-    console.log(`\n  Exchange: ${ex.exchangeId}`);
-    console.log(`    Created: ${ex.createdAt.toISOString()}  Secret Santa: ${ex.isSecretSanta}`);
-    if (ex.organizer) console.log(`    Organizer: ${nameOf(ex.organizer)}`);
-    for (const h of ex.houses) console.log(`    House "${h.name}": ${h.members.map(nameOf).join(", ")}`);
-    console.log("    Assignments:");
-    for (const a of ex.assignments) console.log(`      ${nameOf(a.giverId)}  →  ${nameOf(a.recipientId)}`);
-}
-
-function exchangeResults(r, db, queryOrEmail, {latestOnly, role = "participants"}) {
-    const query = typeof queryOrEmail === "string" ? {email: queryOrEmail} : queryOrEmail;
-    (async () => {
-        const usersCol = db.collection("users");
-        const user = await usersCol.findOne(query);
-        if (!user) { console.log("User not found"); return; }
-        const cursor = db.collection("exchanges").find({[role]: user._id}).sort({createdAt: -1});
-        const exs = await (latestOnly ? cursor.limit(1) : cursor).toArray();
-
-        console.log(`\n${user.name} (${user.email})`);
-        if (exs.length === 0) console.log("  No exchanges");
-        for (const ex of exs) await printExchangeAssignments(usersCol, ex);
-        console.log();
-    })().catch(console.error)
-        .finally(() => r.displayPrompt());
+    printLookup(r, db, input, {}, async (user, ex) => {
+        console.log(`\n  Exchange: ${ex.exchangeId}`);
+        console.log(`    Dashboard: http://localhost:8888${dashboardPath()}`);
+        if (ex.organizer?.equals(user._id)) console.log("    Organizer: yes");
+        const giving = ex.assignments?.find(a => a.giverId?.equals(user._id));
+        if (giving) console.log(`    Recipient: ${await nameOf(giving.recipientId)}`);
+        const receiving = ex.assignments?.find(a => a.recipientId?.equals(user._id));
+        if (receiving) console.log(`    Secret Santa: ${await nameOf(receiving.giverId)}`);
+    });
 }
 
 export function startRepl(db, client, onExit) {
     console.log("\nREPL ready. Available: db, users, exchanges, ObjectId, find(), findOne(), userExchangeData(), latestExchangeResults(), allExchangeResults(), latestOrganizedExchangeResults(), allOrganizedExchangeResults()");
     console.log("Example: await find(users, {name: 'Alice'})");
     console.log("Example: await find(exchanges, {participants: new ObjectId('...')})");
+    console.log("The exchange functions take an exchange ID, an email or name (participant or organizer), or a user query:");
+    console.log("Example: latestExchangeResults('5ddce3d2-ffbc-...')");
     console.log("Example: userExchangeData('alice@example.com') or userExchangeData({name: 'Alice'})");
     console.log("Example: latestExchangeResults('alice@example.com') or allExchangeResults({name: 'Alice'})");
     console.log("Example: latestOrganizedExchangeResults('alice@example.com') or allOrganizedExchangeResults({name: 'Alice'})\n");
@@ -108,11 +80,11 @@ export function startRepl(db, client, onExit) {
     r.context.find = find;
     r.context.findOne = findOne;
     r.context.ObjectId = ObjectId;
-    r.context.userExchangeData = (queryOrEmail) => userExchangeData(r, db, queryOrEmail);
-    r.context.latestExchangeResults = (queryOrEmail) => exchangeResults(r, db, queryOrEmail, {latestOnly: true});
-    r.context.allExchangeResults = (queryOrEmail) => exchangeResults(r, db, queryOrEmail, {latestOnly: false});
-    r.context.latestOrganizedExchangeResults = (queryOrEmail) => exchangeResults(r, db, queryOrEmail, {latestOnly: true, role: "organizer"});
-    r.context.allOrganizedExchangeResults = (queryOrEmail) => exchangeResults(r, db, queryOrEmail, {latestOnly: false, role: "organizer"});
+    r.context.userExchangeData = (input) => userExchangeData(r, db, input);
+    r.context.latestExchangeResults = (input) => printLookup(r, db, input, {latestOnly: true});
+    r.context.allExchangeResults = (input) => printLookup(r, db, input, {latestOnly: false});
+    r.context.latestOrganizedExchangeResults = (input) => printLookup(r, db, input, {latestOnly: true, organizedOnly: true});
+    r.context.allOrganizedExchangeResults = (input) => printLookup(r, db, input, {latestOnly: false, organizedOnly: true});
 
     r.on("exit", async () => {
         console.log("\nShutting down...");

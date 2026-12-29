@@ -6,7 +6,7 @@ import {
   resetRetryCount,
 } from "../../../../src/exchange/components/EmailTable/FailedEmails";
 import * as state from "../../../../src/exchange/state";
-import {alex} from "../../../shared/testData";
+import {alex, whitney} from "../../../shared/testData";
 
 const failedParticipants = [alex];
 const failedAssignments = [
@@ -140,6 +140,49 @@ describe("FailedEmails", () => {
       document.querySelector("#viewResultsBtn").click();
 
       expect(state.completeExchange).toHaveBeenCalledWith("results");
+    });
+  });
+
+  describe("undeliverable addresses", () => {
+    const failedEl = () => document.querySelector("#failedEmails");
+    const bothPayload = {
+      exchangeId: "test-exchange-id",
+      participants: [alex, whitney],
+      assignments: [{giver: "Alex", recipient: "Whitney"}, {giver: "Whitney", recipient: "Alex"}],
+    };
+
+    it("asks the organizer to check for typos instead of offering Retry", () => {
+      showFailedEmails([alex.email], payload, {undeliverableEmails: [alex.email]});
+
+      expect(failedEl().textContent).toContain("We can't deliver to these addresses. Please check them for typos");
+      expect(failedEl().textContent).toContain(alex.email);
+      expect(document.querySelector("#backToEmailsBtn").textContent).toBe("Correct addresses");
+      expect(document.querySelector("#retryEmailsBtn")).toBeNull();
+    });
+
+    it("opens the correction form for the failed participants", () => {
+      const onBack = vi.fn();
+      showFailedEmails([alex.email], payload, {undeliverableEmails: [alex.email], onBack});
+      document.querySelector("#backToEmailsBtn").click();
+      expect(onBack).toHaveBeenCalledWith(failedParticipants, failedAssignments);
+    });
+
+    it("offers View Results in case an address is already right", () => {
+      vi.spyOn(state, "completeExchange");
+      showFailedEmails([alex.email], payload, {undeliverableEmails: [alex.email]});
+      document.querySelector("#viewResultsBtn").click();
+      expect(state.completeExchange).toHaveBeenCalledWith("results");
+    });
+
+    it("retries only the other failures, and still asks for corrections afterwards", async () => {
+      showFailedEmails([alex.email, whitney.email], bothPayload, {undeliverableEmails: [alex.email]});
+      document.querySelector("#retryEmailsBtn").click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(JSON.parse(global.fetch.mock.calls[0][1].body).participantEmails).toEqual([whitney.email]);
+      expect(failedEl().textContent).toContain(alex.email);
+      expect(failedEl().textContent).not.toContain(whitney.email);
+      expect(document.querySelector("#backToEmailsBtn")).not.toBeNull();
     });
   });
 
