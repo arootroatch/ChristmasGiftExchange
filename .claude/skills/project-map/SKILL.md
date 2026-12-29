@@ -61,6 +61,8 @@ netlify/
     rateLimit.mjs      # IP-based rate limiting via MongoDB
     giverNotification.mjs # Giver notification loop + email sending
     emailDispatch.mjs  # Postmark API integration
+    emailFailures.mjs  # Logs batch email failures (warn if undeliverable, error otherwise)
+    participants.mjs   # Finds or creates users for exchange participants
     links.mjs          # URL builder helpers for email links
     multimethod.mjs    # Multiple dispatch utility
     db.mjs             # MongoDB connection + collection getters

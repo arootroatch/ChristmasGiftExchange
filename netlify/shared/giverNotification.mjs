@@ -27,11 +27,11 @@ export async function forEachGiverOf(recipientUser, callback) {
     }
 }
 
+// Names aren't unique among saved users, so callers working from the database set giverEmail on each assignment.
 export async function sendBatchEmails(participants, assignments, _userByEmail, _exchangeId) {
     const messages = assignments.map(assignment => {
-        const participant = participants.find(p => p.name === assignment.giver);
         return {
-            to: participant.email,
+            to: assignment.giverEmail ?? participants.find(p => p.name === assignment.giver).email,
             templateName: "secret-santa",
             subject: "Your gift exchange recipient name has arrived!",
             parameters: {

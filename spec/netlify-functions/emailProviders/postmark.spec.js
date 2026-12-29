@@ -152,6 +152,19 @@ describe('postmark email provider', () => {
             }]);
         });
 
+        it('lists only inactive recipients as undeliverable', async () => {
+            fetch.mockResolvedValueOnce({
+                ok: true,
+                json: () => Promise.resolve([
+                    {ErrorCode: 429, Message: 'Rate limit exceeded'},
+                    {ErrorCode: 406, Message: 'Inactive recipient'},
+                ]),
+            });
+            const result = await sendBatchNotificationEmails(messages);
+            expect(result.emailsFailed).toEqual(['alex@test.com', 'whitney@test.com']);
+            expect(result.undeliverableEmails).toEqual(['whitney@test.com']);
+        });
+
         it('fills in the address when Postmark leaves it blank in the message', async () => {
             fetch.mockResolvedValueOnce({
                 ok: true,

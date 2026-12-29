@@ -1,7 +1,5 @@
 import {sendNotificationEmail, sendBatchNotificationEmails} from "../emailDispatch.mjs";
-import {toBatchResult} from "./batchResults.mjs";
-
-const INACTIVE_RECIPIENT = 406;
+import {INACTIVE_RECIPIENT, toBatchResult} from "./batchResults.mjs";
 
 function isInactiveRecipient(responseBody) {
     try {
