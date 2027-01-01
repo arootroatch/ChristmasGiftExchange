@@ -88,6 +88,17 @@ describe("authGate", () => {
             expect(document.getElementById("auth-code-step").style.display).toBe("");
         });
 
+        it("moves focus to the code field after successful code send", async () => {
+            initAuthGate({onSuccess: vi.fn(), showName: true});
+
+            document.getElementById("auth-name").value = "Alex";
+            document.getElementById("auth-email").value = "test@test.com";
+            document.getElementById("auth-send-code").click();
+
+            await flush();
+            expect(document.activeElement).toBe(document.getElementById("auth-code"));
+        });
+
         it("asks to create the user when the gate collects a name", async () => {
             initAuthGate({onSuccess: vi.fn(), showName: true});
 

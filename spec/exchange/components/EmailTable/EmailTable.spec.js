@@ -810,4 +810,18 @@ describe('emailTable', () => {
       expect(document.querySelector("#failedEmails")).toBeNull();
     });
   });
+
+  describe("focus", () => {
+    it("moves to the first email field when the modal opens", () => {
+      triggerEmailTableRender();
+
+      expect(document.activeElement).toBe(document.querySelector("#emailTable .emailInput"));
+    });
+
+    it("moves to the first email field when asked to correct addresses", () => {
+      renderWithSubset([{...whitney}], [{giver: "Whitney", recipient: "Alex"}]);
+
+      expect(document.activeElement).toBe(document.querySelector("#emailTable .emailInput"));
+    });
+  });
 })

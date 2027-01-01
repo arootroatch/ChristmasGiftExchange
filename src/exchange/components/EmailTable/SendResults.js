@@ -1,5 +1,6 @@
 import {addEventListener, pushHTML, selectElement, escapeAttr, apiFetch} from "../../../utils.js";
 import {showError} from "../../../Snackbar.js";
+import {focusModal} from "../../../modalFocus.js";
 import {completeExchange} from "../../state.js";
 import btnStyles from '../../../../assets/styles/exchange/components/buttons.module.css';
 import {tableStyles} from '../ResultsTable.js';
@@ -46,6 +47,7 @@ export function showConfirmation(state) {
   addEventListener(`#${cancelBtnId}`, "click", () => {
     selectElement(`#${confirmId}`)?.remove();
   });
+  focusModal(selectElement(`#${confirmId}`), {label: "Send me the results"});
 }
 
 async function submitResults({exchangeId, isSecretSanta, houses, assignments}) {

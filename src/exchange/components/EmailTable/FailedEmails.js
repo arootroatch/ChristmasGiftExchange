@@ -1,4 +1,5 @@
 import {addEventListener, pushHTML, selectElement, setLoadingState, escapeAttr, apiFetch} from "../../../utils.js";
+import {focusModal} from "../../../modalFocus.js";
 import {completeExchange} from "../../state.js";
 import btnStyles from '../../../../assets/styles/exchange/components/buttons.module.css';
 import confirmStyles from '../../../../assets/styles/exchange/components/email-confirmation.module.css';
@@ -74,6 +75,7 @@ export function showFailedEmails(emailsFailed, payload, {onBack, undeliverableEm
     if (onBack) onBack(failed.participants, failed.assignments);
   });
   onClick(viewResultsBtnId, () => completeExchange("results"));
+  focusModal(selectElement(`#${failedEmailsId}`), {label: "Some emails couldn't be sent"});
 }
 
 async function retryFailedEmails({retryable, undeliverable}, payload, onBack) {

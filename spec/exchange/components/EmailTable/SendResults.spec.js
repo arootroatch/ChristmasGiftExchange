@@ -99,4 +99,12 @@ describe("SendResults", () => {
       });
     });
   });
+
+  it("moves focus to the confirmation when it opens", () => {
+    showConfirmation({isSecretSanta: false});
+
+    const confirmation = document.querySelector("#sendResultsConfirm");
+    expect(document.activeElement).toBe(confirmation);
+    expect(confirmation.getAttribute("aria-label")).toBe("Send me the results");
+  });
 });

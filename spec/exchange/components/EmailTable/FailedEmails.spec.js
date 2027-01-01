@@ -200,4 +200,12 @@ describe("FailedEmails", () => {
       expect(() => removeFailedEmails()).not.toThrow();
     });
   });
+
+  it("moves focus to the modal when it opens", () => {
+    showFailedEmails([alex.email], payload);
+
+    const modal = document.querySelector("#failedEmails");
+    expect(document.activeElement).toBe(modal);
+    expect(modal.getAttribute("aria-label")).toBe("Some emails couldn't be sent");
+  });
 });

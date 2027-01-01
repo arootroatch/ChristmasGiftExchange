@@ -35,6 +35,7 @@ export function initAuthGate({onSuccess, onError, showName} = {}) {
                 clearLoadingState("#auth-send-code");
                 selectElement("#auth-email-step").style.display = "none";
                 selectElement("#auth-code-step").style.display = "";
+                selectElement("#auth-code").focus();
             },
             onError: (...args) => {
                 clearLoadingState("#auth-send-code");

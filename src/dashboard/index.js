@@ -2,6 +2,7 @@ import btnStyles from '../../assets/styles/dashboard/components/buttons.module.c
 import authGateStyles from '../../assets/styles/dashboard/components/auth-gate.module.css';
 import modalStyles from '../../assets/styles/dashboard/components/modal.module.css';
 import {apiFetch, selectElement, addEventListener} from '../utils.js';
+import {focusModal} from '../modalFocus.js';
 import * as snackbar from '../Snackbar.js';
 import * as cookieBanner from '../CookieBanner.js';
 import {authGateTemplate, initAuthGate} from '../authGate.js';
@@ -81,6 +82,7 @@ function showUnsavedModal(onLeave) {
   modal.addEventListener('click', (e) => {
     if (e.target === modal) modal.remove();
   });
+  focusModal(modal.querySelector(`.${modalStyles.dialog}`), {label: "Unsaved Changes"});
 }
 
 function initBeforeUnloadGuard() {

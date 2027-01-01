@@ -1,4 +1,5 @@
 import {selectElement} from "../../utils.js";
+import {focusModal} from "../../modalFocus.js";
 import {showError} from "../../Snackbar.js";
 import {authGateTemplate, initAuthGate} from "../../authGate.js";
 import btnStyles from '../../../assets/styles/exchange/components/buttons.module.css';
@@ -22,4 +23,5 @@ export function showOrganizerGate({heading, intro, onSuccess}) {
     onError: (msg) => showError(msg),
     showName: true,
   });
+  focusModal(selectElement(`#${containerId}`), {focusOn: "#auth-name"});
 }

@@ -259,4 +259,10 @@ describe("LinkExchange", () => {
       expect(postedBody().saveForOrganizer).toBe(false);
     });
   });
+
+  it("moves focus to the save prompt when it opens", () => {
+    triggerLinkAssign();
+
+    expect(document.activeElement).toBe(document.querySelector("#linkExchangeContainer"));
+  });
 });

@@ -240,6 +240,16 @@ describe('Dashboard index', () => {
       expect(document.getElementById('unsaved-modal')).not.toBeNull();
     });
 
+    it('moves focus to the modal when it opens', () => {
+      makeDirty();
+
+      document.querySelector('[data-section="recipient"]').click();
+
+      const dialog = document.querySelector('#unsaved-modal [role="dialog"]');
+      expect(dialog).not.toBeNull();
+      expect(document.activeElement).toBe(dialog);
+    });
+
     it('does not show modal when navigating without unsaved changes', () => {
       document.querySelector('[data-section="wishlist"]').click();
       document.querySelector('[data-section="recipient"]').click();

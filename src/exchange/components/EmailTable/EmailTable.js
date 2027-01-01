@@ -1,5 +1,6 @@
 import {ExchangeEvents as Events, exchangeEvents as stateEvents, getExchangePayload, completeExchange} from "../../state.js";
 import {addEventListener, pushHTML, selectElement, setLoadingState, clearLoadingState, escapeAttr, apiFetch} from "../../../utils.js";
+import {focusModal} from "../../../modalFocus.js";
 import {showError} from "../../../Snackbar.js";
 import {removeFailedEmails, showFailedEmails, resetRetryCount} from "./FailedEmails.js";
 import {showConfirmation, removeAll as removeAllSendResults} from "./SendResults.js";
@@ -83,6 +84,7 @@ export function render(state) {
   if (!isSecretSanta) addEventListener(`#${hideEmailsId}`, "click", hideEmailTable);
   addEventListener(`#${sendResultsBtnId}`, "click", () => showConfirmation(state));
   attachDuplicateClassRemoval();
+  focusFirstEmail();
 }
 
 export function renderWithSubset(participants, assignments) {
@@ -96,6 +98,11 @@ export function renderWithSubset(participants, assignments) {
     submitSubsetEmails(event, participants, assignments)
   );
   attachDuplicateClassRemoval();
+  focusFirstEmail();
+}
+
+function focusFirstEmail() {
+  focusModal(selectElement(`#${emailTableId}`), {focusOn: ".emailInput"});
 }
 
 function hideEmailTable() {

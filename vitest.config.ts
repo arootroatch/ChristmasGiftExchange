@@ -17,6 +17,7 @@ export default defineConfig({
             'spec/exchange/**/*.spec.js',
             'spec/authGate.spec.js',
             'spec/BmcButton.spec.js', 'spec/CookieBanner.spec.js', 'spec/Navbar.spec.js', 'spec/ViewAsBanner.spec.js', 'spec/AnnouncementBanner.spec.js',
+            'spec/modalFocus.spec.js',
             'spec/session.spec.js',
             'spec/Snackbar.spec.js',
             'spec/utils.spec.js',
