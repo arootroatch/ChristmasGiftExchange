@@ -50,7 +50,9 @@ function attachListeners(houseID) {
 
 function saveHouseName() {
   const houseDiv = this.closest(`.${cardStyles.household}`);
-  renameHouse(houseDiv.id, this.textContent.trim());
+  const newName = this.textContent.trim();
+  if (newName !== houseDiv.getAttribute('aria-label')) houseDiv.querySelector('.edit-span')?.remove();
+  renameHouse(houseDiv.id, newName);
 }
 
 // Leaving the field saves the name.

@@ -34,7 +34,9 @@ function renderParticipantsSlot(houses, participants) {
 }
 
 function renderIntoSlot(slot, names) {
-  slot.innerHTML = names.map(name => template(name)).join('');
+  // An empty house's placeholder shares the slot and has to survive for when the house empties again.
+  slot.querySelectorAll('.name-wrapper').forEach(wrapper => wrapper.remove());
+  slot.insertAdjacentHTML('beforeend', names.map(name => template(name)).join(''));
   attachListeners(slot);
 }
 
