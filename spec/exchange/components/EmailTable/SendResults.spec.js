@@ -107,4 +107,38 @@ describe("SendResults", () => {
     expect(document.activeElement).toBe(confirmation);
     expect(confirmation.getAttribute("aria-label")).toBe("Send me the results");
   });
+
+  describe("closing with the keyboard", () => {
+    function openFromEmailTable() {
+      setupState();
+      document.querySelector("#sendResultsBtn").focus();
+      document.querySelector("#sendResultsBtn").click();
+    }
+
+    it("returns focus to the email popup on cancel", () => {
+      openFromEmailTable();
+
+      document.querySelector("#sendResultsCancelBtn").click();
+
+      expect(document.activeElement.id).toBe("sendResultsBtn");
+    });
+
+    it("cancels on Escape", () => {
+      openFromEmailTable();
+
+      document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+
+      expect(document.querySelector("#sendResultsConfirm")).toBeNull();
+      expect(document.querySelector("#emailTable").classList).toContain("show");
+    });
+
+    it("returns focus to the email popup when sending starts", () => {
+      openFromEmailTable();
+      stubFetch(false, 400, {error: "Nope"});
+
+      document.querySelector("#sendResultsConfirmBtn").click();
+
+      expect(document.activeElement.id).toBe("sendResultsBtn");
+    });
+  });
 });

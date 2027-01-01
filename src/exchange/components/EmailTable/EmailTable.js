@@ -81,10 +81,10 @@ export function render(state) {
     showSendResults: true,
   }));
   addEventListener(`#${emailTableBodyId}`, "submit", submitEmails);
-  if (!isSecretSanta) addEventListener(`#${hideEmailsId}`, "click", hideEmailTable);
+  if (!isSecretSanta) addEventListener(`#${hideEmailsId}`, "click", dismissEmailTable);
   addEventListener(`#${sendResultsBtnId}`, "click", () => showConfirmation(state));
   attachDuplicateClassRemoval();
-  focusFirstEmail();
+  focusFirstEmail({onEscape: isSecretSanta ? undefined : dismissEmailTable});
 }
 
 export function renderWithSubset(participants, assignments) {
@@ -101,8 +101,13 @@ export function renderWithSubset(participants, assignments) {
   focusFirstEmail();
 }
 
-function focusFirstEmail() {
-  focusModal(selectElement(`#${emailTableId}`), {focusOn: ".emailInput"});
+function focusFirstEmail({onEscape} = {}) {
+  focusModal(selectElement(`#${emailTableId}`), {focusOn: ".emailInput", onEscape});
+}
+
+function dismissEmailTable() {
+  hideEmailTable();
+  selectElement("#email-results-btn")?.focus();
 }
 
 function hideEmailTable() {
@@ -165,6 +170,11 @@ function handleEmailResponse(data, payload) {
   }
 }
 
+function handleSubmitError(msg) {
+  clearLoadingState(`#${submitEmailsId}`);
+  showError(msg);
+}
+
 async function submitEmails(event) {
   const emails = validateAndCollectEmails(event);
   if (!emails) return;
@@ -175,7 +185,7 @@ async function submitEmails(event) {
     method: "POST",
     body: payload,
     onSuccess: (data) => handleEmailResponse(data, payload),
-    onError: (msg) => showError(msg),
+    onError: handleSubmitError,
     fallbackMessage: "Failed to submit emails. Please try again.",
   });
 }
@@ -193,10 +203,7 @@ async function submitSubsetEmails(event, originalParticipants, originalAssignmen
     method: "POST",
     body: {exchangeId, participantEmails: originalParticipants.map(p => p.email), corrections},
     onSuccess: (data) => handleEmailResponse(data, {exchangeId, participants, assignments: originalAssignments}),
-    onError: (msg) => {
-      clearLoadingState(`#${submitEmailsId}`);
-      showError(msg);
-    },
+    onError: handleSubmitError,
     fallbackMessage: "Failed to submit emails. Please try again.",
   });
 }

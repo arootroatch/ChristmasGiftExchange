@@ -114,4 +114,27 @@ describe('Admin portal', () => {
     expect(document.querySelectorAll('#view-as-banner').length).toBe(1);
     expect(document.querySelector('.nav-item')).not.toBeNull();
   });
+
+  it('links each nav item to its admin section', async () => {
+    await loadMain();
+    expect(document.querySelector('.nav-item[data-section="users"]').getAttribute('href')).toBe('/admin/users');
+  });
+
+  it('moves focus to the code field once the code is sent', async () => {
+    stubFetch({session: null});
+    await loadMain();
+    document.querySelector('#admin-send-code').click();
+    await flush();
+    expect(document.activeElement.id).toBe('admin-code');
+  });
+
+  it('verifies when Enter is pressed in the code field', async () => {
+    stubFetch({session: null});
+    await loadMain();
+    const code = document.querySelector('#admin-code');
+    code.value = '123456';
+    code.form.dispatchEvent(new window.Event('submit', {bubbles: true, cancelable: true}));
+    await flush();
+    expect(globalThis.fetch).toHaveBeenCalledWith('/.netlify/functions/api-admin-verify-post', expect.anything());
+  });
 });

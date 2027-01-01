@@ -171,6 +171,73 @@ describe('Dashboard index', () => {
       expect(recipientNav.classList.contains('active')).toBe(false);
     });
 
+    it('links each nav item to its section so the keyboard can reach it', () => {
+      const hrefs = [...document.querySelectorAll('.nav-item')].map(item => item.getAttribute('href'));
+      expect(hrefs).toEqual(['/dashboard/recipient', '/dashboard/organized', '/dashboard/wishlist', '/dashboard/contact', '/dashboard/reuse']);
+    });
+
+    it('switches section without reloading the page', () => {
+      const click = new window.MouseEvent('click', {bubbles: true, cancelable: true});
+      document.querySelector('[data-section="wishlist"]').dispatchEvent(click);
+
+      expect(click.defaultPrevented).toBe(true);
+    });
+
+    it('lets the browser handle opening a section in a new tab', () => {
+      const click = new window.MouseEvent('click', {bubbles: true, cancelable: true, metaKey: true});
+      const wishlistNav = document.querySelector('[data-section="wishlist"]');
+      let prevented;
+      document.addEventListener('click', e => { prevented = e.defaultPrevented; e.preventDefault(); }, {once: true});
+      wishlistNav.dispatchEvent(click);
+
+      expect(prevented).toBe(false);
+      expect(document.querySelector('#section-wishlist').hidden).toBe(true);
+    });
+
+    it('marks the current section for screen readers', () => {
+      const current = () => [...document.querySelectorAll('.nav-item[aria-current="page"]')].map(i => i.dataset.section);
+      expect(current()).toEqual(['recipient']);
+
+      document.querySelector('[data-section="wishlist"]').click();
+
+      expect(current()).toEqual(['wishlist']);
+    });
+
+    describe('mobile menu', () => {
+      const menuButton = () => document.querySelector('#hamburger-btn');
+
+      it('says whether it is open', () => {
+        expect(menuButton().getAttribute('aria-controls')).toBe('dashboard-sidebar');
+        expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+
+        menuButton().click();
+        expect(menuButton().getAttribute('aria-expanded')).toBe('true');
+
+        menuButton().click();
+        expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+      });
+
+      it('closes on Escape and returns focus to the menu button', () => {
+        menuButton().click();
+        document.querySelector('[data-section="wishlist"]').focus();
+
+        document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+
+        expect(document.querySelector('#dashboard-sidebar').classList.contains('open')).toBe(false);
+        expect(document.activeElement).toBe(menuButton());
+      });
+
+      it('returns focus to the menu button after choosing a section', () => {
+        menuButton().click();
+        const wishlistNav = document.querySelector('[data-section="wishlist"]');
+        wishlistNav.focus();
+        wishlistNav.click();
+
+        expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(menuButton());
+      });
+    });
+
     it('renders back to exchange generator link in sidebar', () => {
       const backLink = document.querySelector('.sidebar-back');
       expect(backLink).not.toBeNull();
@@ -248,6 +315,19 @@ describe('Dashboard index', () => {
       const dialog = document.querySelector('#unsaved-modal [role="dialog"]');
       expect(dialog).not.toBeNull();
       expect(document.activeElement).toBe(dialog);
+    });
+
+    it('stays on Escape and returns focus to the nav item', () => {
+      makeDirty();
+      const recipientNav = document.querySelector('[data-section="recipient"]');
+      recipientNav.focus();
+      recipientNav.click();
+
+      document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+
+      expect(document.getElementById('unsaved-modal')).toBeNull();
+      expect(document.querySelector('#section-wishlist').hidden).toBe(false);
+      expect(document.activeElement).toBe(recipientNav);
     });
 
     it('does not show modal when navigating without unsaved changes', () => {

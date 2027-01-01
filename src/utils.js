@@ -37,7 +37,9 @@ export function unshiftHTML(selector, html) {
 export function setLoadingState(selector) {
     const btn = document.querySelector(selector);
     btn.dataset.originalText = btn.textContent;
-    btn.innerHTML = '<div class="spinner"></div>';
+    // Disabling the focused button drops focus, so remember to give it back.
+    if (document.activeElement === btn) btn.dataset.hadFocus = "true";
+    btn.innerHTML = '<div class="spinner" role="img" aria-label="Loading"></div>';
     btn.disabled = true;
 }
 
@@ -46,6 +48,8 @@ export function clearLoadingState(selector) {
     btn.textContent = btn.dataset.originalText || "";
     delete btn.dataset.originalText;
     btn.disabled = false;
+    if (btn.dataset.hadFocus && document.activeElement === document.body) btn.focus();
+    delete btn.dataset.hadFocus;
 }
 
 export function isMobileDevice(userAgent = navigator.userAgent) {

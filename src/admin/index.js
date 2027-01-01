@@ -8,7 +8,7 @@ import * as usersSection from './usersSection.js';
 import * as emailsSection from './emailsSection.js';
 import * as viewAsBanner from '../ViewAsBanner.js';
 import * as announcementBanner from '../AnnouncementBanner.js';
-import {sectionFromPath, sidebarNavItemsTemplate, sectionContainersTemplate, initSidebarNav} from '../sidebarNav.js';
+import {menuButtonTemplate, sectionFromPath, sidebarNavItemsTemplate, sectionContainersTemplate, initSidebarNav} from '../sidebarNav.js';
 import {selectElement, addEventListener} from '../utils.js';
 
 const SECTIONS = ['dashboard', 'logs', 'users', 'emails'];
@@ -19,7 +19,7 @@ function adminLayout() {
     const active = sectionFromPath(SECTIONS, 'dashboard');
     return `
         <div class="hamburger-bar">
-            <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle menu">&#9776;</button>
+            ${menuButtonTemplate}
             <span class="dashboard-welcome"><strong>Admin</strong> Portal</span>
         </div>
         <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
@@ -28,7 +28,7 @@ function adminLayout() {
                 <a class="sidebar-title" href="/"><img src="/favicon-32x32.png" alt="" width="24" height="24"> Gift Exchange Generator</a>
                 <div class="sidebar-welcome"><strong>Admin</strong> Portal</div>
                 <div class="sidebar-nav">
-                    ${sidebarNavItemsTemplate(SECTIONS, LABELS, active)}
+                    ${sidebarNavItemsTemplate(SECTIONS, LABELS, active, '/admin')}
                     <a class="sidebar-back" href="/">Back to Exchange Generator</a>
                 </div>
             </nav>
@@ -62,13 +62,13 @@ function adminGateTemplate() {
                     <p>Send a verification code to the admin email address.</p>
                     <button id="admin-send-code" class="admin-btn">Send Verification Code</button>
                 </div>
-                <div id="admin-code-step" style="display:none">
+                <form id="admin-code-step" style="display:none" novalidate>
                     <p>Check your email for a verification code.</p>
                     <label>Verification code
                         <input type="text" id="admin-code" inputmode="numeric" maxlength="8" required>
                     </label>
                     <button id="admin-verify-code" class="admin-btn">Verify</button>
-                </div>
+                </form>
             </div>
         </div>`;
 }
@@ -88,9 +88,11 @@ function showAuthGate() {
         }
         selectElement('#admin-send-step').style.display = 'none';
         selectElement('#admin-code-step').style.display = '';
+        selectElement('#admin-code').focus();
     });
 
-    addEventListener('#admin-verify-code', 'click', async () => {
+    addEventListener('#admin-code-step', 'submit', async (event) => {
+        event.preventDefault();
         const code = selectElement('#admin-code').value.trim();
         if (!code) return;
         const btn = selectElement('#admin-verify-code');

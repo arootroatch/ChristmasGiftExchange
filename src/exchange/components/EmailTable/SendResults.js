@@ -1,6 +1,6 @@
 import {addEventListener, pushHTML, selectElement, escapeAttr, apiFetch} from "../../../utils.js";
 import {showError} from "../../../Snackbar.js";
-import {focusModal} from "../../../modalFocus.js";
+import {closeModal, focusModal} from "../../../modalFocus.js";
 import {completeExchange} from "../../state.js";
 import btnStyles from '../../../../assets/styles/exchange/components/buttons.module.css';
 import {tableStyles} from '../ResultsTable.js';
@@ -44,14 +44,14 @@ function confirmationTemplate({isSecretSanta}) {
 export function showConfirmation(state) {
   pushHTML("body", confirmationTemplate(state));
   addEventListener(`#${confirmBtnId}`, "click", () => submitResults(state));
-  addEventListener(`#${cancelBtnId}`, "click", () => {
-    selectElement(`#${confirmId}`)?.remove();
-  });
-  focusModal(selectElement(`#${confirmId}`), {label: "Send me the results"});
+  const modal = selectElement(`#${confirmId}`);
+  const cancel = () => closeModal(modal);
+  addEventListener(`#${cancelBtnId}`, "click", cancel);
+  focusModal(modal, {label: "Send me the results", onEscape: cancel});
 }
 
 async function submitResults({exchangeId, isSecretSanta, houses, assignments}) {
-  selectElement(`#${confirmId}`)?.remove();
+  closeModal(selectElement(`#${confirmId}`));
 
   await apiFetch("/.netlify/functions/api-results-email-post", {
     method: "POST",

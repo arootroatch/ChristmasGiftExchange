@@ -342,5 +342,31 @@ describe("authGate", () => {
             await flush();
             expect(onError).toHaveBeenCalledWith("Too many requests");
         });
+
+        // Browsers turn Enter in a field into a submit event on the field's form.
+        function submitFormOf(fieldId) {
+            document.getElementById(fieldId).form.dispatchEvent(new window.Event("submit", {bubbles: true, cancelable: true}));
+        }
+
+        it("sends the code when Enter is pressed in the email field", async () => {
+            initAuthGate({onSuccess: vi.fn()});
+
+            document.getElementById("auth-email").value = "test@test.com";
+            submitFormOf("auth-email");
+
+            await flush();
+            expect(mockFetch).toHaveBeenCalledWith("/.netlify/functions/api-auth-code-post", expect.anything());
+        });
+
+        it("verifies when Enter is pressed in the code field", async () => {
+            initAuthGate({onSuccess: vi.fn()});
+
+            document.getElementById("auth-email").value = "test@test.com";
+            document.getElementById("auth-code").value = "12345678";
+            submitFormOf("auth-code");
+
+            await flush();
+            expect(mockFetch).toHaveBeenCalledWith("/.netlify/functions/api-auth-verify-post", expect.anything());
+        });
     });
 });
