@@ -41,7 +41,7 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 input::placeholder, textarea::placeholder {
-  color: rgba(240, 240, 240, 0.35);
+  color: rgba(240, 240, 240, 0.65);
 }
 
 /* ── Number Input Spinners ────────────────────────────────── */
@@ -97,7 +97,7 @@ textarea {
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-over-photo);
   font-size: 0.75rem;
   cursor: pointer;
   flex-shrink: 0;

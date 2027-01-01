@@ -3,11 +3,14 @@
   --burgundy-deep: #150808;
   --burgundy: #69292a;
   --burgundy-light: #8e3a3b;
-  --green: #198c0a;
+  --green: #147508;
+  --green-light: #4cc93a; /* green text on dark backgrounds */
   --frost: rgba(255, 255, 255, 0.08);
   --frost-border: rgba(255, 255, 255, 0.15);
   --text-primary: #f0f0f0;
   --text-secondary: rgba(240, 240, 240, 0.7);
+  --text-over-photo: rgba(255, 255, 255, 0.9); /* fainter text is unreadable over bright parts of the photo */
+  --popup-surface: rgba(30, 14, 14, 0.6);
   --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
   --shadow-input: inset 0 2px 4px rgba(0, 0, 0, 0.3);
   /* The huge spread dims the page behind a pop-up without blocking clicks on it. */

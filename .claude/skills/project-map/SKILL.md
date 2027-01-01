@@ -11,6 +11,8 @@ src/
   Snackbar.js            # Shared toast notification component
   CookieBanner.js        # Cookie consent banner
   authGate.js            # Auth gate UI (email verification code flow)
+  modalFocus.js          # Popup focus, Tab loop, Escape and focus return
+  sidebarNav.js          # Sidebar navigation shared by the dashboard and admin portal
   admin/
     index.js             # Admin portal entry point and section wiring
     userSearch.js        # Debounced user search shared by the Users and Emails sections
@@ -37,6 +39,7 @@ src/
       Name.js            # Participant name management
       Select.js          # Dropdown rendering
       ResultsTable.js    # Results display (event-driven)
+      resultsTemplates.js # Results table markup shared with the emailed-results popup
       Instructions.js    # Intro instructions component
       EmailTable/
         EmailTable.js    # Email collection UI

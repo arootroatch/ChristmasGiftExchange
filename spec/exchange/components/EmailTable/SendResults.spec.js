@@ -3,7 +3,7 @@ import {resetState, shouldDisplayErrorSnackbar, stubFetch} from "../../../shared
 import {getState, setOrganizer} from "../../../../src/exchange/state";
 import {init as initSnackbar} from "../../../../src/Snackbar";
 import {init} from "../../../../src/exchange/components/EmailTable/EmailTable";
-import {showConfirmation} from "../../../../src/exchange/components/EmailTable/SendResults";
+import {resultsTableHtml, showConfirmation} from "../../../../src/exchange/components/EmailTable/SendResults";
 
 function setupState() {
   getState().isSecretSanta = false;
@@ -98,5 +98,55 @@ describe("SendResults", () => {
         shouldDisplayErrorSnackbar("Bad request");
       });
     });
+  });
+
+  it("moves focus to the confirmation when it opens", () => {
+    showConfirmation({isSecretSanta: false});
+
+    const confirmation = document.querySelector("#sendResultsConfirm");
+    expect(document.activeElement).toBe(confirmation);
+    expect(confirmation.getAttribute("aria-label")).toBe("Send me the results");
+  });
+
+  describe("closing with the keyboard", () => {
+    function openFromEmailTable() {
+      setupState();
+      document.querySelector("#sendResultsBtn").focus();
+      document.querySelector("#sendResultsBtn").click();
+    }
+
+    it("returns focus to the email popup on cancel", () => {
+      openFromEmailTable();
+
+      document.querySelector("#sendResultsCancelBtn").click();
+
+      expect(document.activeElement.id).toBe("sendResultsBtn");
+    });
+
+    it("cancels on Escape", () => {
+      openFromEmailTable();
+
+      document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+
+      expect(document.querySelector("#sendResultsConfirm")).toBeNull();
+      expect(document.querySelector("#emailTable").classList).toContain("show");
+    });
+
+    it("returns focus to the email popup when sending starts", () => {
+      openFromEmailTable();
+      stubFetch(false, 400, {error: "Nope"});
+
+      document.querySelector("#sendResultsConfirmBtn").click();
+
+      expect(document.activeElement.id).toBe("sendResultsBtn");
+    });
+  });
+
+  it("announces the emailed results as a table", () => {
+    document.body.insertAdjacentHTML("beforeend", `<div id="results-under-test">${resultsTableHtml({assignments: [{giver: "Alex", recipient: "Whitney"}]})}</div>`);
+    const table = document.querySelector('#results-under-test [role="table"]');
+
+    expect([...table.querySelectorAll('[role="cell"]')].map(cell => cell.textContent)).toEqual(["Alex", "Whitney"]);
+    document.querySelector("#results-under-test").remove();
   });
 });

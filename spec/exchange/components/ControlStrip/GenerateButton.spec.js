@@ -288,25 +288,19 @@ describe("generateList", () => {
     shouldDisplayErrorSnackbar(noPossibleComboError);
   });
 
+  function displayedResults() {
+    return [...document.querySelectorAll(`#table-body .${tableStyles.resultRow}`)]
+      .map(row => [row.firstElementChild.textContent, row.lastElementChild.textContent]);
+  }
+
   it('renders results table', () => {
     enterName("Alex");
     enterName("Whitney");
 
     generateList();
     const assignments = getState().assignments;
-    let tableHTML = '';
-    for (let i = 0; i < assignments.length; i++) {
-      const assignment = assignments[i];
-      const delay = i > 0 ? ` style="animation-delay: ${(i * 0.07).toFixed(2)}s"` : '';
-      tableHTML += `<div class="${tableStyles.resultRow} card-slide"${delay}>
-                <span>${assignment.giver}</span>
-                <span class="${tableStyles.resultArrow}">→</span>
-                <span>${assignment.recipient}</span>
-            </div>`;
-    }
-    const table = document.querySelector("#table-body");
 
-    expect(table.innerHTML).toContain(tableHTML);
+    expect(displayedResults()).toEqual(assignments.map(({giver, recipient}) => [giver, recipient]));
   });
 
   it('one name in house another in participant list', () => {
@@ -317,19 +311,8 @@ describe("generateList", () => {
 
     generateList();
     const assignments = getState().assignments;
-    let tableHTML = '';
-    for (let i = 0; i < assignments.length; i++) {
-      const assignment = assignments[i];
-      const delay = i > 0 ? ` style="animation-delay: ${(i * 0.07).toFixed(2)}s"` : '';
-      tableHTML += `<div class="${tableStyles.resultRow} card-slide"${delay}>
-                <span>${assignment.giver}</span>
-                <span class="${tableStyles.resultArrow}">→</span>
-                <span>${assignment.recipient}</span>
-            </div>`;
-    }
-    const table = document.querySelector("#table-body");
 
-    expect(table.innerHTML).toContain(tableHTML);
+    expect(displayedResults()).toEqual(assignments.map(({giver, recipient}) => [giver, recipient]));
   });
 
   it('should display organizer form instead of results table if secret santa mode', () => {

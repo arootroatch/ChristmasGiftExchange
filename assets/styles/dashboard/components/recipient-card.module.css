@@ -5,7 +5,7 @@
 }
 
 .recipientReveal strong {
-  color: var(--green);
+  color: var(--green-light);
   font-size: 1.4rem;
 }
 

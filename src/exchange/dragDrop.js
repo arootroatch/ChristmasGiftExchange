@@ -71,7 +71,7 @@ function removeDropPreview(container) {
   const preview = container.querySelector('.drop-preview');
   if (preview) preview.remove();
   const placeholder = container.querySelector('.house-placeholder');
-  if (placeholder) placeholder.style.display = '';
+  if (placeholder && !container.querySelector('.name-wrapper')) placeholder.style.display = '';
 }
 
 export function allowDrop(e) {

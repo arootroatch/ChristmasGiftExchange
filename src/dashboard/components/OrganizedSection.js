@@ -1,4 +1,4 @@
-import {selectElement, escape} from '../../utils.js';
+import {selectElement, escape, escapeAttr} from '../../utils.js';
 import {loadMyExchanges} from '../myExchanges.js';
 import {copyLinkFieldTemplate, initCopyLinkField, drawUrl} from '../../CopyLinkField.js';
 import styles from '../../../assets/styles/dashboard/components/organized.module.css';
@@ -40,8 +40,14 @@ function attachListeners(container) {
 
 function reveal(btn) {
   const row = btn.closest(`.${styles.row}`);
-  row.querySelectorAll(`.${styles.blurred}`).forEach(el => el.classList.remove(styles.blurred));
+  row.querySelectorAll(`.${styles.blurred}`).forEach(el => {
+    el.classList.remove(styles.blurred);
+    el.removeAttribute('aria-hidden');
+  });
   btn.remove();
+  const recipient = row.querySelector(`.${styles.recipient}`);
+  recipient.tabIndex = -1;
+  recipient.focus();
 }
 
 function modeLabel(exchange) {
@@ -67,11 +73,14 @@ function shareLinkTemplate(exchange) {
       </div>`;
 }
 
-function blurClass(isBlurred) {
-  return isBlurred ? ` ${styles.blurred}` : '';
+// A blurred name is still readable by screen readers unless it's hidden from them too.
+function secretAttrs(className, isBlurred) {
+  return isBlurred ? `class="${className} ${styles.blurred}" aria-hidden="true"` : `class="${className}"`;
 }
 
-const revealButton = `<button type="button" class="${styles.revealButton} reveal-btn">Reveal</button>`;
+function revealButton(giverName) {
+  return `<button type="button" class="${styles.revealButton} reveal-btn" aria-label="Reveal who ${escapeAttr(giverName)} is giving to">Reveal</button>`;
+}
 
 function recipientTemplate(result) {
   if (result.hasDrawn === false) return `<span class="${styles.pending}">hasn't drawn yet</span>`;
@@ -87,7 +96,7 @@ function rowTemplate(exchange, result) {
     ? `<span class="${styles.email}">${escape(result.giverEmail)}</span>`
     : '';
   const recipientEmail = showEmails
-    ? `<span class="${styles.email}${blurClass(blurRecipient)}">${escape(result.recipientEmail)}</span>`
+    ? `<span ${secretAttrs(styles.email, blurRecipient)}>${escape(result.recipientEmail)}</span>`
     : '';
   return `
     <li class="${styles.row}">
@@ -97,11 +106,11 @@ function rowTemplate(exchange, result) {
         </div>
         ${giverEmail}
       </div>
-      <span class="${styles.arrow}" aria-label="gives to">→</span>
+      <span class="${styles.arrow}" role="img" aria-label="gives to">→</span>
       <div class="${styles.recipientCell}">
         <div class="${styles.nameLine}">
-          ${blurRecipient ? revealButton : ''}
-          <span class="${styles.recipient}${blurClass(blurRecipient)}">${recipientTemplate(result)}</span>
+          ${blurRecipient ? revealButton(result.giverName) : ''}
+          <span ${secretAttrs(styles.recipient, blurRecipient)}>${recipientTemplate(result)}</span>
         </div>
         ${recipientEmail}
       </div>

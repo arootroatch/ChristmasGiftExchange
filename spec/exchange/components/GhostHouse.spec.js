@@ -196,4 +196,12 @@ describe("GhostHouse", () => {
       expect(ghost.textContent).not.toContain("same household");
     });
   });
+
+  it("moves focus to the new house when the button is clicked", () => {
+    ["Alex", "Whitney", "Hunter"].forEach(name => addParticipant(name));
+
+    document.querySelector(".ghost-house-btn").click();
+
+    expect(document.activeElement.id).toBe("house-0");
+  });
 });

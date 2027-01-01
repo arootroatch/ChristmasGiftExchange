@@ -48,7 +48,7 @@
 .drawn,
 .drawn:hover {
   background: none;
-  color: rgba(240, 240, 240, 0.45);
+  color: var(--text-secondary);
   cursor: not-allowed;
 }
 

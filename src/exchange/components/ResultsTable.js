@@ -1,5 +1,6 @@
 import {addEventListener, pushHTML, selectElement} from "../../utils.js";
 import {ExchangeEvents as Events, exchangeEvents as stateEvents, requestEmailResults} from "../state.js";
+import {resultRowTemplate, resultsGridTemplate} from "./resultsTemplates.js";
 import btnStyles from '../../../assets/styles/exchange/components/buttons.module.css';
 import tableStyles from '../../../assets/styles/exchange/components/table.module.css';
 
@@ -15,12 +16,7 @@ function template() {
       <h2>Results</h2>
       <div id="email-results-slot"></div>
     </div>
-    <div class="${tableStyles.resultsHeader}">
-      <span>Giver</span>
-      <span></span>
-      <span>Recipient</span>
-    </div>
-    <div id="${tableBodyId}"></div>
+    ${resultsGridTemplate({bodyId: tableBodyId})}
   </div>`;
 }
 
@@ -49,16 +45,10 @@ function clearTable() {
 
 function renderResults(assignments) {
   clearTable();
-  let html = '';
-  for (let i = 0; i < assignments.length; i++) {
-    const assignment = assignments[i];
-    const delay = i > 0 ? ` style="animation-delay: ${(i * 0.07).toFixed(2)}s"` : '';
-    html += `<div class="${tableStyles.resultRow} card-slide"${delay}>
-                <span>${assignment.giver}</span>
-                <span class="${tableStyles.resultArrow}">&#8594;</span>
-                <span>${assignment.recipient}</span>
-            </div>`;
-  }
+  const html = assignments.map((assignment, i) => resultRowTemplate(assignment, {
+    className: "card-slide",
+    style: i > 0 ? `animation-delay: ${(i * 0.07).toFixed(2)}s` : "",
+  })).join("");
   pushHTML(`#${tableBodyId}`, html);
 }
 

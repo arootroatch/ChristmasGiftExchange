@@ -1,5 +1,6 @@
 import {ExchangeEvents as Events, exchangeEvents as stateEvents, getExchangePayload, completeExchange} from "../state.js";
 import {selectElement, pushHTML, addEventListener, apiFetch, setLoadingState, clearLoadingState} from "../../utils.js";
+import {focusModal} from "../../modalFocus.js";
 import {showError} from "../../Snackbar.js";
 import {getSessionUser} from "../../session.js";
 import {removeOrganizerGate, showOrganizerGate} from "./organizerGate.js";
@@ -38,6 +39,7 @@ function render() {
   pushHTML("body", promptTemplate());
   addEventListener("#linkSaveNoBtn", "click", handleNoThanksClick);
   addEventListener("#linkSaveYesBtn", "click", handleYesClick);
+  focusModal(selectElement(`#${containerId}`));
 }
 
 function setSaveButtonsLoading(clickedId) {

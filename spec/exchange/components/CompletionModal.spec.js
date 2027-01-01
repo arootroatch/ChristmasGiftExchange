@@ -276,4 +276,12 @@ describe("CompletionModal", () => {
       expect(img.src).toContain("buymeacoffee.com");
     });
   });
+
+  it.each(["success", "error", "results", "link"])("moves focus to the modal when it opens in %s mode", (mode) => {
+    stateEvents.emit(Events.EXCHANGE_COMPLETE, {mode, assignments: [], exchangeId: "test-exchange-id"});
+
+    const modal = document.querySelector("#completionModal");
+    expect(document.activeElement).toBe(modal);
+    expect(modal.getAttribute("aria-label")).toBe("Exchange complete");
+  });
 });

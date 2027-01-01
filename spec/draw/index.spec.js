@@ -237,4 +237,40 @@ describe("draw and reveal", () => {
     expect(document.querySelector('[data-name="Alex"]').getAttribute("aria-disabled")).toBe("true");
     expect(document.querySelector('[data-name="Sam"]').getAttribute("aria-disabled")).toBeNull();
   });
+
+  describe("focus between steps", () => {
+    const focusedMessage = () => document.getElementById(document.activeElement.getAttribute("aria-labelledby"))?.textContent;
+
+    beforeEach(async () => {
+      setUrl('?id=abc');
+      stubFetch(true, {names: [{name: "Alice", hasDrawn: false}, {name: "Bob", hasDrawn: false}]});
+      await main();
+    });
+
+    it("leaves focus alone on page load", () => {
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it("reads the confirmation once a name is picked", () => {
+      pickName("Alice");
+
+      expect(focusedMessage()).toContain("You're about to reveal as Alice");
+    });
+
+    it("reads the instructions after going back", () => {
+      pickName("Alice");
+      document.querySelector("#confirm-back-btn").click();
+
+      expect(focusedMessage()).toContain("Pick your name");
+    });
+
+    it("reads the recipient once revealed", async () => {
+      pickName("Alice");
+      stubFetch(true, {recipient: "Bob"});
+      document.querySelector("#confirm-draw-btn").click();
+
+      await vi.waitFor(() => expect(focusedMessage()).toContain("you're buying a gift for:"));
+      expect(focusedMessage()).toContain("Bob");
+    });
+  });
 });

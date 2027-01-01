@@ -122,4 +122,26 @@ describe('resultsTable', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();
   });
+
+  it('is announced as a table with Giver and Recipient columns', () => {
+    startExchange(false);
+    installParticipantNames("Alex", "Whitney");
+    assignRecipients(["Whitney", "Alex"]);
+
+    const table = document.querySelector('#results-table [role="table"]');
+    const texts = (row, role) => [...row.querySelectorAll(`[role="${role}"]`)].map(cell => cell.textContent);
+    const [header, ...rows] = table.querySelectorAll('[role="row"]');
+
+    expect(table.getAttribute("aria-label")).toBe("Results");
+    expect(texts(header, "columnheader")).toEqual(["Giver", "Recipient"]);
+    expect(rows.map(row => texts(row, "cell"))).toEqual([["Alex", "Whitney"], ["Whitney", "Alex"]]);
+  });
+
+  it('shows names as text, not markup', () => {
+    startExchange(false);
+    installParticipantNames("<i>Alex</i>", "Whitney");
+    assignRecipients(["Whitney", "<i>Alex</i>"]);
+
+    expect(document.querySelector(`.${tableStyles.resultRow}`).firstElementChild.textContent).toBe("<i>Alex</i>");
+  });
 });

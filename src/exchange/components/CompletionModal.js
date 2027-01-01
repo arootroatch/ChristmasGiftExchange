@@ -1,4 +1,5 @@
 import {addEventListener, pushHTML, selectElement} from "../../utils.js";
+import {focusModal} from "../../modalFocus.js";
 import {ExchangeEvents as Events, exchangeEvents as stateEvents} from "../state.js";
 import {resultsTableHtml} from "./EmailTable/SendResults.js";
 import {bmcButtonHtml} from "../../BmcButton.js";
@@ -48,6 +49,7 @@ function render(state) {
   if (state.mode === "link") {
     initCopyLinkField(selectElement(`#${modalId}`));
   }
+  focusModal(selectElement(`#${modalId}`), {label: "Exchange complete"});
 }
 
 function remove() {

@@ -9,6 +9,9 @@ export function init() {
     const slot = selectElement(`[data-slot="select-${houseID}"]`);
     if (slot) renderIntoSlot(slot, participants, houses);
   });
+  stateEvents.on(Events.HOUSE_RENAMED, ({participants, houses}) => {
+    updateAllHouseSelects(participants, houses);
+  });
   stateEvents.on(Events.NAME_ADDED_TO_HOUSE, ({participants, houses}) => {
     updateAllHouseSelects(participants, houses);
   });
@@ -68,7 +71,7 @@ function renderIntoSlot(slot, participants, houses) {
   const slotId = slot.getAttribute('data-slot');
   const houseID = slotId.replace('select-', '');
   const filtered = filterParticipantsForHouse(participants, houses, houseID);
-  let select = slot.querySelector(`#${houseID}-select`);
+  const select = slot.querySelector(`#${houseID}-select`);
 
   if (!select) {
     slot.innerHTML = template(houseID, filtered);
@@ -78,6 +81,8 @@ function renderIntoSlot(slot, participants, houses) {
         ${defaultOption()}
         ${allNameOptions(filtered)}`;
   }
+  const houseName = houses.find(h => h.id === houseID)?.name ?? "this house";
+  slot.querySelector(`#${houseID}-select`).setAttribute("aria-label", `Add a name to ${houseName}`);
 }
 
 function template(houseID, participants) {

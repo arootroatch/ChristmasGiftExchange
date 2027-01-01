@@ -4,7 +4,9 @@ import {
   addNamesToDOM,
   clearNameSelects,
   click,
+  enterName,
   initReactiveSystem,
+  removeAllNames,
   resetState,
   shouldBeDraggable,
   shouldNotSelect,
@@ -122,5 +124,41 @@ describe('addName', () => {
     const previousHouses = structuredClone(getState().houses);
     click("#delete-Alex1");
     expect(getState().houses).toEqual(previousHouses);
+  });
+
+  describe("deleting with the keyboard", () => {
+    const deleteButtons = () => [...document.querySelectorAll("#participants .delete-btn")];
+
+    beforeEach(() => {
+      removeAllNames();
+      resetState();
+      enterName("Alex");
+      enterName("Whitney");
+      enterName("Hunter");
+    });
+
+    it("says who each delete button removes", () => {
+      expect(deleteButtons().map(btn => btn.getAttribute("aria-label"))).toEqual(["Remove Alex", "Remove Whitney", "Remove Hunter"]);
+    });
+
+    it("moves focus to the next name", () => {
+      deleteButtons()[0].click();
+
+      expect(document.activeElement.getAttribute("aria-label")).toBe("Remove Whitney");
+    });
+
+    it("moves focus to the previous name when the last one is deleted", () => {
+      deleteButtons()[2].click();
+
+      expect(document.activeElement.getAttribute("aria-label")).toBe("Remove Whitney");
+    });
+
+    it("moves focus to the name field when no names are left", () => {
+      deleteButtons()[0].click();
+      deleteButtons()[0].click();
+      deleteButtons()[0].click();
+
+      expect(document.activeElement.id).toBe("name-input");
+    });
   });
 });

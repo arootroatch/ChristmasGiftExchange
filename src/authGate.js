@@ -6,21 +6,22 @@ export function authGateTemplate({heading, intro = '', showName, buttonClass = '
         <div id="auth-gate" class="${gateClass}">
             <h2>${heading || "Verify Your Email"}</h2>
             ${intro}
-            <div id="auth-email-step">
+            <form id="auth-email-step" novalidate>
                 ${showName ? '<label>Your name<input type="text" id="auth-name" required></label>' : ''}
                 <label>Your email<input type="email" id="auth-email" required></label>
                 <button id="auth-send-code" class="${buttonClass}">Send Verification Code</button>
-            </div>
-            <div id="auth-code-step" style="display: none;">
+            </form>
+            <form id="auth-code-step" style="display: none;" novalidate>
                 <p>Check your email for a verification code</p>
                 <label>Verification code<input type="text" id="auth-code" inputmode="numeric" maxlength="8" required></label>
                 <button id="auth-verify-code" class="${buttonClass}">Verify</button>
-            </div>
+            </form>
         </div>`;
 }
 
 export function initAuthGate({onSuccess, onError, showName} = {}) {
-    addEventListener("#auth-send-code", "click", () => {
+    addEventListener("#auth-email-step", "submit", (event) => {
+        event.preventDefault();
         const email = selectElement("#auth-email").value.trim();
         if (!email) return;
         if (showName && !selectElement("#auth-name").value.trim()) {
@@ -35,6 +36,7 @@ export function initAuthGate({onSuccess, onError, showName} = {}) {
                 clearLoadingState("#auth-send-code");
                 selectElement("#auth-email-step").style.display = "none";
                 selectElement("#auth-code-step").style.display = "";
+                selectElement("#auth-code").focus();
             },
             onError: (...args) => {
                 clearLoadingState("#auth-send-code");
@@ -43,7 +45,8 @@ export function initAuthGate({onSuccess, onError, showName} = {}) {
         });
     });
 
-    addEventListener("#auth-verify-code", "click", () => {
+    addEventListener("#auth-code-step", "submit", (event) => {
+        event.preventDefault();
         const email = selectElement("#auth-email").value.trim();
         const code = selectElement("#auth-code").value.trim();
         const name = showName ? selectElement("#auth-name")?.value.trim() : undefined;

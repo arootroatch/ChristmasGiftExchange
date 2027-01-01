@@ -810,4 +810,63 @@ describe('emailTable', () => {
       expect(document.querySelector("#failedEmails")).toBeNull();
     });
   });
+
+  describe("focus", () => {
+    it("moves to the first email field when the modal opens", () => {
+      triggerEmailTableRender();
+
+      expect(document.activeElement).toBe(document.querySelector("#emailTable .emailInput"));
+    });
+
+    it("moves to the first email field when asked to correct addresses", () => {
+      renderWithSubset([{...whitney}], [{giver: "Whitney", recipient: "Alex"}]);
+
+      expect(document.activeElement).toBe(document.querySelector("#emailTable .emailInput"));
+    });
+  });
+
+  describe("closing with the keyboard", () => {
+    function pressEscape() {
+      document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+    }
+
+    it("dismisses on Escape when there is a Dismiss button", () => {
+      triggerNonSecretSantaEmailTable();
+
+      pressEscape();
+
+      expect(document.querySelector("#emailTable").classList).toContain("hide");
+    });
+
+    it("stays open on Escape in Secret Santa mode, which has no Dismiss button", () => {
+      getState().isSecretSanta = true;
+      triggerEmailTableRender();
+
+      pressEscape();
+
+      expect(document.querySelector("#emailTable").classList).toContain("show");
+    });
+
+    it("returns focus to Email Results when dismissed", () => {
+      document.body.insertAdjacentHTML("beforeend", `<button id="email-results-btn">Email Results</button>`);
+      triggerNonSecretSantaEmailTable();
+
+      click("#hideEmails");
+
+      expect(document.activeElement.id).toBe("email-results-btn");
+      document.querySelector("#email-results-btn").remove();
+    });
+  });
+
+  it("lets a failed submit be retried", async () => {
+    triggerEmailTableRender();
+    global.fetch = vi.fn(() => Promise.resolve({ok: false, status: 400, json: () => Promise.resolve({error: "Nope"})}));
+
+    submitEmailForm();
+    await vi.waitFor(() => shouldDisplayErrorSnackbar("Nope"));
+
+    const submit = document.querySelector("#submitEmails");
+    expect(submit.disabled).toBe(false);
+    expect(submit.textContent).toBe("Submit Emails");
+  });
 })

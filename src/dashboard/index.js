@@ -2,13 +2,14 @@ import btnStyles from '../../assets/styles/dashboard/components/buttons.module.c
 import authGateStyles from '../../assets/styles/dashboard/components/auth-gate.module.css';
 import modalStyles from '../../assets/styles/dashboard/components/modal.module.css';
 import {apiFetch, selectElement, addEventListener} from '../utils.js';
+import {closeModal, focusModal} from '../modalFocus.js';
 import * as snackbar from '../Snackbar.js';
 import * as cookieBanner from '../CookieBanner.js';
 import {authGateTemplate, initAuthGate} from '../authGate.js';
 import {loadSession, clearSession} from '../session.js';
 import * as viewAsBanner from '../ViewAsBanner.js';
 import * as announcementBanner from '../AnnouncementBanner.js';
-import {sectionFromPath, sidebarNavItemsTemplate, sectionContainersTemplate, initSidebarNav} from '../sidebarNav.js';
+import {menuButtonTemplate, sectionFromPath, sidebarNavItemsTemplate, sectionContainersTemplate, initSidebarNav} from '../sidebarNav.js';
 import {setUserData, setRecipientData, isDirty, dashboardEvents, DashboardEvents} from './state.js';
 import * as recipientCard from './components/RecipientCard.js';
 import * as wishlistSection from './components/WishlistSection.js';
@@ -22,7 +23,7 @@ const LABELS = {recipient: 'Your Recipient', organized: 'Exchanges You Organized
 function dashboardLayout(userName) {
   return `
     <div class="hamburger-bar">
-      <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle menu">&#9776;</button>
+      ${menuButtonTemplate}
       <span class="dashboard-welcome"><strong>${userName}'s</strong> Dashboard</span>
       <a class="hamburger-logout" id="hamburger-logout" href="#">Log out</a>
     </div>
@@ -32,7 +33,7 @@ function dashboardLayout(userName) {
         <a class="sidebar-title" href="/"><img src="/favicon-32x32.png" alt="" width="24" height="24"> Gift Exchange Generator</a>
         <div class="sidebar-welcome"><strong>${userName}'s</strong> Dashboard</div>
         <div class="sidebar-nav">
-          ${sidebarNavItemsTemplate(SECTIONS, LABELS, defaultSection())}
+          ${sidebarNavItemsTemplate(SECTIONS, LABELS, defaultSection(), '/dashboard')}
           <a class="sidebar-back" href="/">Back to Exchange Generator</a>
         </div>
         <a class="sidebar-logout" id="sidebar-logout" href="#">Log out</a>
@@ -73,14 +74,20 @@ function showUnsavedModal(onLeave) {
     </div>`;
   document.body.appendChild(modal);
 
-  addEventListener('#modal-cancel', 'click', () => modal.remove());
-  addEventListener('#modal-leave', 'click', () => {
+  const dialog = modal.querySelector(`.${modalStyles.dialog}`);
+  const close = () => {
+    closeModal(dialog);
     modal.remove();
+  };
+  addEventListener('#modal-cancel', 'click', close);
+  addEventListener('#modal-leave', 'click', () => {
+    close();
     onLeave();
   });
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) modal.remove();
+    if (e.target === modal) close();
   });
+  focusModal(dialog, {label: "Unsaved Changes", onEscape: close});
 }
 
 function initBeforeUnloadGuard() {
@@ -113,7 +120,7 @@ function initDashboard() {
 
 function showAuthGate() {
   const content = selectElement('#dashboard-content');
-  content.innerHTML = authGateTemplate({heading: 'Verify Your Email', buttonClass: btnStyles.button, gateClass: `${authGateStyles.authGate} card-slide-slow`});
+  content.innerHTML = `<main>${authGateTemplate({heading: 'Verify Your Email', buttonClass: btnStyles.button, gateClass: `${authGateStyles.authGate} card-slide-slow`})}</main>`;
   initAuthGate({
     onSuccess: () => {
       content.innerHTML = '<div class="spinner-container"><div class="spinner"></div></div>';

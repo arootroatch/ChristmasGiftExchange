@@ -274,4 +274,11 @@ describe("OrganizerForm", () => {
       expect(state.setOrganizer).not.toHaveBeenCalled();
     });
   });
+
+  it("moves focus to the name field when the form opens", () => {
+    getSessionUser.mockReturnValue(null);
+    triggerSecretSantaAssign();
+
+    expect(document.activeElement).toBe(document.querySelector("#auth-name"));
+  });
 });

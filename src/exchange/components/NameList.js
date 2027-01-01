@@ -9,16 +9,12 @@ const nameInputId = "name-input";
 let ghostTextRemoved = false;
 
 export function init() {
-  stateEvents.on(Events.EXCHANGE_STARTED, () => {
+  stateEvents.on(Events.EXCHANGE_STARTED, ({isReuse}) => {
     ghostTextRemoved = false;
-    if (selectElement(`#${nameListId}`)) {
-      restoreGhostText();
-      return;
-    }
-    unshiftHTML(`#${leftContainerId}`, template());
-    attachListeners();
-    const list = selectElement(`#${nameListId}`);
-    if (list) list.style.display = "block";
+    if (selectElement(`#${nameListId}`)) restoreGhostText();
+    else render();
+    // Choosing a mode removes the button that was focused; a reused exchange starts on page load instead.
+    if (!isReuse) selectElement(`#${nameInputId}`)?.focus();
   });
 
   stateEvents.on(Events.PARTICIPANT_ADDED, () => {
@@ -27,6 +23,13 @@ export function init() {
     const ghost = selectElement(`#${nameListId} .ghost-text`);
     if (ghost) ghost.remove();
   });
+}
+
+function render() {
+  unshiftHTML(`#${leftContainerId}`, template());
+  attachListeners();
+  const list = selectElement(`#${nameListId}`);
+  if (list) list.style.display = "block";
 }
 
 function template() {
@@ -38,7 +41,7 @@ function template() {
     <label for="name-input">Name</label>
     <input type="text" id="name-input" class="${cardStyles.nameInput}" placeholder="Aunt Cathy" />
     <button class="${btnStyles.button}" type="submit" id="add-name-btn">Add Name <span class="shortcut">(Enter)</span></button>
-    <select class="${cardStyles.nameSelect}" name="name-list-select" id="name-list-select">
+    <select class="${cardStyles.nameSelect}" name="name-list-select" id="name-list-select" aria-label="Move a name back to this list">
       <option disabled selected value="default">-- Select a name --</option>
     </select>
   </div>`;
