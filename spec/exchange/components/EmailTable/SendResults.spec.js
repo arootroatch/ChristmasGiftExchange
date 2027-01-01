@@ -3,7 +3,7 @@ import {resetState, shouldDisplayErrorSnackbar, stubFetch} from "../../../shared
 import {getState, setOrganizer} from "../../../../src/exchange/state";
 import {init as initSnackbar} from "../../../../src/Snackbar";
 import {init} from "../../../../src/exchange/components/EmailTable/EmailTable";
-import {showConfirmation} from "../../../../src/exchange/components/EmailTable/SendResults";
+import {resultsTableHtml, showConfirmation} from "../../../../src/exchange/components/EmailTable/SendResults";
 
 function setupState() {
   getState().isSecretSanta = false;
@@ -140,5 +140,13 @@ describe("SendResults", () => {
 
       expect(document.activeElement.id).toBe("sendResultsBtn");
     });
+  });
+
+  it("announces the emailed results as a table", () => {
+    document.body.insertAdjacentHTML("beforeend", `<div id="results-under-test">${resultsTableHtml({assignments: [{giver: "Alex", recipient: "Whitney"}]})}</div>`);
+    const table = document.querySelector('#results-under-test [role="table"]');
+
+    expect([...table.querySelectorAll('[role="cell"]')].map(cell => cell.textContent)).toEqual(["Alex", "Whitney"]);
+    document.querySelector("#results-under-test").remove();
   });
 });

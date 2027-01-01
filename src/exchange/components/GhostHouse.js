@@ -19,6 +19,12 @@ function enterAddHouse(evt) {
   }
 }
 
+// Adding a house re-renders this button, so send focus on to the new house.
+function addHouseAndFocusIt() {
+  const houseID = addHouseToState();
+  selectElement(`#${houseID}`)?.focus({preventScroll: true});
+}
+
 function initialTemplate() {
   return `
     <div id="${ghostHouseId}" class="ghost-house">
@@ -40,7 +46,7 @@ function render(template) {
   if (!container) return;
   pushHTML(`#${leftContainerId}`, template);
   const btn = selectElement(`#${ghostHouseId} .${btnClass}`);
-  if (btn) btn.onclick = () => addHouseToState();
+  if (btn) btn.onclick = addHouseAndFocusIt;
   addKeybinding(enterAddHouse);
   rendered = true;
 }

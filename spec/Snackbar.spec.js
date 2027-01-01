@@ -33,18 +33,60 @@ describe("snackbar", () => {
       expect(bar.classList).not.toContain("hidden");
     });
 
-    it("adds hide class after 5 seconds", () => {
+    it("stays up long enough to read", () => {
       snackbar.showError("Something went wrong");
-      vi.advanceTimersByTime(5000);
-      expect(bar.classList).toContain("hide");
+      vi.advanceTimersByTime(19999);
+      expect(bar.classList).not.toContain("hide");
     });
 
-    it("replaces show with hidden and removes hide after 5.5 seconds", () => {
+    it("fades out after 20 seconds", () => {
       snackbar.showError("Something went wrong");
-      vi.advanceTimersByTime(5500);
+      vi.advanceTimersByTime(20000);
+      expect(bar.classList).toContain("hide");
+      vi.advanceTimersByTime(500);
       expect(bar.classList).toContain("hidden");
       expect(bar.classList).not.toContain("show");
       expect(bar.classList).not.toContain("hide");
+    });
+
+    it("can be dismissed early", () => {
+      snackbar.showError("Something went wrong");
+      bar.querySelector("button").click();
+      expect(bar.classList).toContain("hidden");
+      expect(bar.classList).not.toContain("show");
+    });
+
+    it("gives focus back when dismissed", () => {
+      document.body.insertAdjacentHTML("beforeend", `<input id="field">`);
+      document.querySelector("#field").focus();
+      snackbar.showError("Something went wrong");
+      bar.querySelector("button").focus();
+      bar.querySelector("button").click();
+      expect(document.activeElement.id).toBe("field");
+      document.querySelector("#field").remove();
+    });
+
+    it("gets its full time even if an earlier message was about to fade", () => {
+      snackbar.showSuccess("Saved");
+      vi.advanceTimersByTime(4000);
+      snackbar.showError("Something went wrong");
+      vi.advanceTimersByTime(2000);
+      expect(bar.classList).toContain("show");
+      expect(bar.classList).not.toContain("hide");
+    });
+  });
+
+  describe("screen reader announcements", () => {
+    it("is inside a live region that exists before any message does", () => {
+      expect(bar.parentElement.hasAttribute("aria-live")).toBe(true);
+    });
+
+    it("interrupts for errors but not for successes", () => {
+      snackbar.showError("Something went wrong");
+      expect(bar.parentElement.getAttribute("aria-live")).toBe("assertive");
+
+      snackbar.showSuccess("Saved");
+      expect(bar.parentElement.getAttribute("aria-live")).toBe("polite");
     });
   });
 

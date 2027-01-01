@@ -2,7 +2,7 @@
   min-width: 250px;
   text-align: center;
   border-radius: 10px;
-  padding: 16px;
+  padding: 16px 48px;
   position: fixed;
   z-index: 100;
   left: 50%;
@@ -10,4 +10,30 @@
   top: 20px;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+}
+
+.dismiss {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dismiss::before {
+  content: "\00d7";
+}
+
+.dismiss:hover {
+  background: rgba(255, 255, 255, 0.15);
 }

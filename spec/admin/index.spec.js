@@ -137,4 +137,10 @@ describe('Admin portal', () => {
     await flush();
     expect(globalThis.fetch).toHaveBeenCalledWith('/.netlify/functions/api-admin-verify-post', expect.anything());
   });
+
+  it('puts the admin gate in the main landmark', async () => {
+    stubFetch({session: null});
+    await loadMain();
+    expect(document.querySelector('main #admin-send-code')).not.toBeNull();
+  });
 });

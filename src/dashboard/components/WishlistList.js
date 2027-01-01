@@ -1,5 +1,5 @@
 import {dashboardEvents, DashboardEvents, addWishlist, deleteWishlist} from '../state.js';
-import {escape, escapeAttr, selectElement, addEventListener} from '../../utils.js';
+import {escape, escapeAttr, selectElement, addEventListener, focusNextDeleteButton} from '../../utils.js';
 import {showError} from '../../Snackbar.js';
 import btnStyles from '../../../assets/styles/dashboard/components/buttons.module.css';
 import cardStyles from '../../../assets/styles/dashboard/components/cards.module.css';
@@ -27,7 +27,7 @@ function template() {
 const entryTemplate = (url, title, index) => `
     <div class="${wishStyles.wishlistEntry}">
         <a href="${escapeAttr(url)}" target="_blank">${escape(title || url)}</a>
-        <button class="delete-btn" data-type="wishlists" data-index="${index}">X</button>
+        <button class="delete-btn" data-type="wishlists" data-index="${index}" aria-label="Remove ${escapeAttr(title || url)}">X</button>
     </div>`;
 
 export function init() {
@@ -62,5 +62,7 @@ function handleAdd() {
 function handleDelete(event) {
     const btn = event.target.closest(".delete-btn");
     if (!btn) return;
-    deleteWishlist(parseInt(btn.dataset.index));
+    const index = parseInt(btn.dataset.index);
+    deleteWishlist(index);
+    focusNextDeleteButton(selectElement("#wishlists-list"), index, "#wishlist-url");
 }

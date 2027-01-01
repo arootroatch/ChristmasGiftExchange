@@ -13,7 +13,7 @@ import {
   addHouseToDOM,
   moveNameToHouse,
 } from "../../shared/specHelper";
-import {getState, removeParticipant} from "../../../src/exchange/state";
+import {getState, removeParticipant, startExchange} from "../../../src/exchange/state";
 
 describe('nameList', () => {
 
@@ -142,6 +142,25 @@ describe('nameList', () => {
       const deleteBtn = document.querySelector("[id^='delete-Alex']");
       click(`#${deleteBtn.id}`);
       expect(getState().houses.find(h => h.id === "house-0").members).not.toContain("Alex");
+    });
+  });
+
+  it("labels the name dropdown", () => {
+    expect(document.querySelector("#name-list-select").getAttribute("aria-label")).toBe("Move a name back to this list");
+  });
+
+  describe("focus", () => {
+    it("moves to the name field once a mode is chosen", () => {
+      startExchange(false);
+
+      expect(document.activeElement.id).toBe("name-input");
+    });
+
+    it("stays put when reusing an exchange", () => {
+      document.activeElement.blur();
+      startExchange(false, {isReuse: true});
+
+      expect(document.activeElement).toBe(document.body);
     });
   });
 });

@@ -10,6 +10,8 @@ import * as announcementBanner from "../AnnouncementBanner.js";
 import cardStyles from '../../assets/styles/dashboard/components/cards.module.css';
 import btnStyles from '../../assets/styles/dashboard/components/buttons.module.css';
 
+const messageId = "draw-message";
+
 function notFoundHtml() {
   return `<p>This link isn't valid. Check with your organizer.</p>`;
 }
@@ -22,14 +24,14 @@ function pickerHtml() {
   const {errorMessage} = getState();
   return `
     ${errorMessage ? `<p role="alert">${escape(errorMessage)}</p>` : ""}
-    <p>Pick your name to see who you're buying a gift for.</p>
+    <p id="${messageId}">Pick your name to see who you're buying a gift for.</p>
     ${comboboxTemplate()}`;
 }
 
 function confirmHtml() {
   const {selectedName} = getState();
   return `
-    <p>You're about to reveal as <strong>${escape(selectedName)}</strong> — you can only do this once. Continue?</p>
+    <p id="${messageId}">You're about to reveal as <strong>${escape(selectedName)}</strong> — you can only do this once. Continue?</p>
     <div class="draw-actions">
       <button class="${btnStyles.button} ${btnStyles.primary}" id="confirm-draw-btn">Continue</button>
       <button class="${btnStyles.button} ${btnStyles.modalLeave}" id="confirm-back-btn">Back</button>
@@ -39,7 +41,7 @@ function confirmHtml() {
 function revealHtml() {
   const {selectedName, recipient} = getState();
   return `
-    <div class="draw-reveal">
+    <div class="draw-reveal" id="${messageId}">
       <p>${escape(selectedName)}, you're buying a gift for:</p>
       <h2 class="draw-recipient">${escape(recipient)}</h2>
     </div>`;
@@ -58,6 +60,16 @@ function render() {
   attachListeners();
 }
 
+// Each step replaces the last one, including the button that was focused, so focus the new step to have it read out.
+function renderNextStep() {
+  render();
+  const step = selectElement("#draw-content").firstElementChild;
+  step.setAttribute("role", "group");
+  step.setAttribute("aria-labelledby", messageId);
+  step.tabIndex = -1;
+  step.focus();
+}
+
 function attachListeners() {
   const {screen} = getState();
   if (screen === "picker") {
@@ -65,14 +77,14 @@ function attachListeners() {
       names: getState().names,
       onSelect: (name) => {
         selectName(name);
-        render();
+        renderNextStep();
       },
     });
   }
   if (screen === "confirm") {
     selectElement("#confirm-back-btn").addEventListener("click", () => {
       cancelConfirm();
-      render();
+      renderNextStep();
     });
     selectElement("#confirm-draw-btn").addEventListener("click", submitDraw);
   }
@@ -99,7 +111,7 @@ function submitDraw() {
     body: {exchangeId, name: selectedName},
     onSuccess: (data) => {
       setRevealed(data.recipient);
-      render();
+      renderNextStep();
     },
     onError: (msg) => {
       refetchAfterDrawError(exchangeId, msg);
@@ -112,11 +124,11 @@ function refetchAfterDrawError(exchangeId, msg) {
     method: "GET",
     onSuccess: (data) => {
       setDrawError(msg, data.names);
-      render();
+      renderNextStep();
     },
     onError: () => {
       setDrawError(msg, getState().names);
-      render();
+      renderNextStep();
     },
   });
 }

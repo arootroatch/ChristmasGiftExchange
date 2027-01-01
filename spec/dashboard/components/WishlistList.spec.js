@@ -128,4 +128,31 @@ describe('WishlistList', () => {
       expect(document.querySelectorAll(`#wishlists-list .${wishStyles.wishlistEntry}`).length).toBe(1);
     });
   });
+
+  describe('deleting with the keyboard', () => {
+    const deleteButtons = () => [...document.querySelectorAll('.delete-btn')];
+
+    function loadTwo() {
+      setUserData(userData({wishlists: [
+        {url: 'https://a.com/', title: 'First'},
+        {url: 'https://b.com/', title: 'Second "quoted"'},
+      ]}));
+    }
+
+    it('says what each delete button removes', () => {
+      loadTwo();
+
+      expect(deleteButtons().map(btn => btn.getAttribute('aria-label'))).toEqual(['Remove First', 'Remove Second "quoted"']);
+    });
+
+    it('moves focus to the next delete button, then to the form when none are left', () => {
+      loadTwo();
+
+      deleteButtons()[0].click();
+      expect(document.activeElement).toBe(deleteButtons()[0]);
+
+      deleteButtons()[0].click();
+      expect(document.activeElement).toBe(document.querySelector('#wishlist-url'));
+    });
+  });
 });

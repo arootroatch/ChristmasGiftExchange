@@ -266,3 +266,83 @@ describe("empty house placeholder", () => {
     expect(document.querySelector("#house-0 .house-placeholder").style.display).not.toBe("none");
   });
 });
+
+describe("house names and keyboard use", () => {
+  const house = () => document.querySelector("#house-0");
+  const nameField = () => house().querySelector('[role="textbox"]');
+
+  beforeAll(() => {
+    initReactiveSystem();
+  });
+
+  beforeEach(() => {
+    removeAllHouses();
+    resetState();
+    addHouseToDOM();
+  });
+
+  function rename(name) {
+    nameField().textContent = name;
+    nameField().dispatchEvent(new window.Event("blur"));
+  }
+
+  it("labels the editable name", () => {
+    expect(nameField().getAttribute("contenteditable")).toBe("true");
+    expect(nameField().getAttribute("aria-label")).toBe("House name");
+    expect(nameField().textContent).toBe("House 1");
+  });
+
+  it("keeps the rename hint out of the saved name", () => {
+    nameField().dispatchEvent(new window.Event("blur"));
+
+    expect(getState().houses[0].name).toBe("House 1");
+  });
+
+  it("names the house, its dropdown and its delete button", () => {
+    expect(house().getAttribute("role")).toBe("group");
+    expect(house().getAttribute("aria-label")).toBe("House 1");
+    expect(document.querySelector("#house-0-select").getAttribute("aria-label")).toBe("Add a name to House 1");
+    expect(document.querySelector("#house-0-delete").getAttribute("aria-label")).toBe("Delete House: House 1");
+  });
+
+  it("updates those names when the house is renamed", () => {
+    rename("The Smiths");
+
+    expect(house().getAttribute("aria-label")).toBe("The Smiths");
+    expect(document.querySelector("#house-0-select").getAttribute("aria-label")).toBe("Add a name to The Smiths");
+    expect(document.querySelector("#house-0-delete").getAttribute("aria-label")).toBe("Delete House: The Smiths");
+  });
+
+  it("finishes renaming on Enter instead of adding a line", () => {
+    nameField().focus();
+    nameField().textContent = "The Smiths";
+    const enter = new window.KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true});
+    nameField().dispatchEvent(enter);
+
+    expect(enter.defaultPrevented).toBe(true);
+    expect(getState().houses[0].name).toBe("The Smiths");
+    expect(document.activeElement).toBe(house());
+  });
+
+  it("starts renaming when the hint is clicked", () => {
+    house().querySelector(".edit-span").click();
+
+    expect(document.activeElement).toBe(nameField());
+  });
+
+  it("shows a reused exchange's house names as text", () => {
+    removeAllHouses();
+    stateModule.loadExchange({isSecretSanta: false, participants: [], houses: [{name: "<b>Smiths</b>", members: []}]});
+
+    expect(nameField().textContent).toBe("<b>Smiths</b>");
+    expect(house().getAttribute("aria-label")).toBe("<b>Smiths</b>");
+  });
+
+  it("moves focus to the add house button when a house is deleted", () => {
+    ["Alex", "Whitney", "Hunter"].forEach(enterName);
+
+    click("#house-0-delete");
+
+    expect(document.activeElement.classList).toContain("ghost-house-btn");
+  });
+});

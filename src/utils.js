@@ -98,3 +98,9 @@ export async function apiFetch(url, {method, body, onSuccess, onError, fallbackM
         onError(serverErrorMessage);
     }
 }
+
+// Deleting re-renders the list, so focus the delete button that took its place, or the fallback once the list is empty.
+export function focusNextDeleteButton(list, deletedIndex, fallbackSelector) {
+    const buttons = [...list.querySelectorAll(".delete-btn")];
+    (buttons[deletedIndex] ?? buttons.at(-1) ?? selectElement(fallbackSelector))?.focus();
+}

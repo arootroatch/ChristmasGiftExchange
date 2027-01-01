@@ -75,7 +75,7 @@ function adminGateTemplate() {
 
 function showAuthGate() {
     const content = selectElement('#admin-content');
-    content.innerHTML = adminGateTemplate();
+    content.innerHTML = `<main>${adminGateTemplate()}</main>`;
 
     addEventListener('#admin-send-code', 'click', async () => {
         const btn = selectElement('#admin-send-code');

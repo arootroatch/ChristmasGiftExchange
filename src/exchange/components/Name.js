@@ -1,5 +1,5 @@
 import {ExchangeEvents as Events, exchangeEvents as stateEvents, removeParticipant, nextNameNumber} from "../state.js";
-import {participantsId, selectElement, escapeAttr} from "../../utils.js";
+import {participantsId, selectElement, escapeAttr, focusNextDeleteButton} from "../../utils.js";
 import cardStyles from '../../../assets/styles/exchange/components/participant-card.module.css';
 
 export function init() {
@@ -44,7 +44,7 @@ function template(name) {
   return `
       <div class="name-wrapper ${cardStyles.entryRow}" id="wrapper-${safe}" draggable="true">
         <span class="name-entered" id="${safe}${id}">${safe}</span>
-        <button id="delete-${safe}${id}" class="delete-btn">&#10005;</button>
+        <button id="delete-${safe}${id}" class="delete-btn" aria-label="Remove ${safe}">&#10005;</button>
       </div>`;
 }
 
@@ -55,10 +55,11 @@ function animateNewEntry(name) {
 }
 
 function attachListeners(container) {
-  container.querySelectorAll('.delete-btn').forEach(btn => {
+  container.querySelectorAll('.delete-btn').forEach((btn, index) => {
     btn.addEventListener('click', (event) => {
       const name = event.currentTarget.previousElementSibling.textContent;
       removeParticipant(name);
+      focusNextDeleteButton(container, index, '#name-input');
     });
   });
 }

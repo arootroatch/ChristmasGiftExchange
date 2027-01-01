@@ -75,19 +75,19 @@ function showUnsavedModal(onLeave) {
   document.body.appendChild(modal);
 
   const dialog = modal.querySelector(`.${modalStyles.dialog}`);
-  const stay = () => {
+  const close = () => {
     closeModal(dialog);
     modal.remove();
   };
-  addEventListener('#modal-cancel', 'click', stay);
+  addEventListener('#modal-cancel', 'click', close);
   addEventListener('#modal-leave', 'click', () => {
-    modal.remove();
+    close();
     onLeave();
   });
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) stay();
+    if (e.target === modal) close();
   });
-  focusModal(dialog, {label: "Unsaved Changes", onEscape: stay});
+  focusModal(dialog, {label: "Unsaved Changes", onEscape: close});
 }
 
 function initBeforeUnloadGuard() {
@@ -120,7 +120,7 @@ function initDashboard() {
 
 function showAuthGate() {
   const content = selectElement('#dashboard-content');
-  content.innerHTML = authGateTemplate({heading: 'Verify Your Email', buttonClass: btnStyles.button, gateClass: `${authGateStyles.authGate} card-slide-slow`});
+  content.innerHTML = `<main>${authGateTemplate({heading: 'Verify Your Email', buttonClass: btnStyles.button, gateClass: `${authGateStyles.authGate} card-slide-slow`})}</main>`;
   initAuthGate({
     onSuccess: () => {
       content.innerHTML = '<div class="spinner-container"><div class="spinner"></div></div>';

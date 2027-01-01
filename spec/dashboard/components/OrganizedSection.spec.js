@@ -215,4 +215,37 @@ describe('OrganizedSection', () => {
     expect(navItem().hidden).toBe(true);
     expect(section().querySelector('.empty-state').textContent).toBe('Unauthorized');
   });
+
+  describe('hidden recipients for screen readers', () => {
+    const firstRow = () => rows()[0];
+    const blurred = () => [...firstRow().querySelectorAll(`.${styles.blurred}`)];
+
+    it('hides blurred names and emails', async () => {
+      await renderWith([secretSanta()]);
+
+      expect(blurred().length).toBe(2);
+      blurred().forEach(el => expect(el.getAttribute('aria-hidden')).toBe('true'));
+    });
+
+    it('does not hide recipients that are not blurred', async () => {
+      await renderWith([secretSanta({isSecretSanta: false})]);
+
+      expect(firstRow().querySelector(`.${styles.recipient}`).hasAttribute('aria-hidden')).toBe(false);
+    });
+
+    it('says whose recipient each Reveal button shows', async () => {
+      await renderWith([secretSanta()]);
+
+      expect(firstRow().querySelector('.reveal-btn').getAttribute('aria-label')).toBe('Reveal who Alex is giving to');
+    });
+
+    it('exposes and focuses the recipient once revealed', async () => {
+      await renderWith([secretSanta()]);
+
+      firstRow().querySelector('.reveal-btn').click();
+
+      expect(firstRow().querySelector('[aria-hidden]')).toBeNull();
+      expect(document.activeElement).toBe(firstRow().querySelector(`.${styles.recipient}`));
+    });
+  });
 });

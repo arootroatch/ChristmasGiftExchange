@@ -1,9 +1,10 @@
-import {addEventListener, pushHTML, selectElement, escapeAttr, apiFetch} from "../../../utils.js";
+import {addEventListener, pushHTML, selectElement, apiFetch} from "../../../utils.js";
 import {showError} from "../../../Snackbar.js";
 import {closeModal, focusModal} from "../../../modalFocus.js";
 import {completeExchange} from "../../state.js";
 import btnStyles from '../../../../assets/styles/exchange/components/buttons.module.css';
 import {tableStyles} from '../ResultsTable.js';
+import {resultRowTemplate, resultsGridTemplate} from '../resultsTemplates.js';
 import confirmStyles from '../../../../assets/styles/exchange/components/email-confirmation.module.css';
 
 const confirmId = "sendResultsConfirm";
@@ -17,12 +18,8 @@ export function removeAll() {
 }
 
 export function resultsTableHtml({assignments}) {
-  let html = `<div class="${tableStyles.resultsCard} ${tableStyles.embedded}"><h2>Results</h2><div class="${tableStyles.resultsHeader}"><span>Giver</span><span></span><span>Recipient</span></div><div>`;
-  for (const a of assignments) {
-    html += `<div class="${tableStyles.resultRow}"><span>${escapeAttr(a.giver)}</span><span class="${tableStyles.resultArrow}">&#8594;</span><span>${escapeAttr(a.recipient)}</span></div>`;
-  }
-  html += '</div></div>';
-  return html;
+  const rows = assignments.map(assignment => resultRowTemplate(assignment)).join("");
+  return `<div class="${tableStyles.resultsCard} ${tableStyles.embedded}"><h2>Results</h2>${resultsGridTemplate({rows})}</div>`;
 }
 
 function confirmationTemplate({isSecretSanta}) {

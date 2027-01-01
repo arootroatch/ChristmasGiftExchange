@@ -1,5 +1,5 @@
 import {dashboardEvents, DashboardEvents, addItem, deleteItem, setCurrency} from '../state.js';
-import {escape, escapeAttr, selectElement, addEventListener} from '../../utils.js';
+import {escape, escapeAttr, selectElement, addEventListener, focusNextDeleteButton} from '../../utils.js';
 import {showError} from '../../Snackbar.js';
 import {formatPrice, toSmallestUnit, currencyDecimals} from '../formatPrice.js';
 import btnStyles from '../../../assets/styles/dashboard/components/buttons.module.css';
@@ -54,7 +54,7 @@ const entryTemplate = (url, title, price, currency, index) => `
     <div class="${wishStyles.wishlistEntry}">
         <a href="${escapeAttr(url)}" target="_blank">${escape(title)}</a>
         ${price ? `<span class="${wishStyles.itemPrice}">${formatPrice(price, currency)}</span>` : ''}
-        <button class="delete-btn" data-type="wishItems" data-index="${index}">X</button>
+        <button class="delete-btn" data-type="wishItems" data-index="${index}" aria-label="Remove ${escapeAttr(title)}">X</button>
     </div>`;
 
 let currentCurrency = 'USD';
@@ -144,5 +144,7 @@ function handleAdd() {
 function handleDelete(event) {
     const btn = event.target.closest(".delete-btn");
     if (!btn) return;
-    deleteItem(parseInt(btn.dataset.index));
+    const index = parseInt(btn.dataset.index);
+    deleteItem(index);
+    focusNextDeleteButton(selectElement("#items-list"), index, "#item-url");
 }

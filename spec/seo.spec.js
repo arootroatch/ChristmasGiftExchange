@@ -217,4 +217,16 @@ describe("SEO", () => {
       expect(ofType("WebApplication").featureList.join(" ")).toContain("Exclusions");
     });
   });
+
+  describe("landmarks", () => {
+    it.each(["index.html", "pages/draw/index.html"])("puts the tool on %s inside the main landmark", (file) => {
+      const page = parsePage(file);
+      expect(page.querySelectorAll("main").length).toBe(1);
+      expect(page.querySelector("main#container")).not.toBeNull();
+    });
+
+    it("names the home page guide as its own region", () => {
+      expect(parsePage("index.html").querySelector("#home-guide").getAttribute("aria-label")).toBe("About this generator");
+    });
+  });
 });

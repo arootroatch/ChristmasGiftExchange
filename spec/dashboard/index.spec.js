@@ -102,6 +102,16 @@ describe('Dashboard index', () => {
       expect(authGate).not.toBeNull();
     });
 
+    it('puts the auth gate in the main landmark', async () => {
+      mockFetchSequence(noSessionResponse);
+
+      const {main} = await import('../../src/dashboard/index.js');
+      main();
+      await flush();
+
+      expect(document.querySelector('main #auth-gate')).not.toBeNull();
+    });
+
     it('shows auth gate heading "Verify Your Email"', async () => {
       mockFetchSequence(noSessionResponse);
 
@@ -356,6 +366,17 @@ describe('Dashboard index', () => {
       expect(document.getElementById('unsaved-modal')).toBeNull();
       expect(document.querySelector('#section-recipient').hidden).toBe(false);
       expect(document.querySelector('#section-wishlist').hidden).toBe(true);
+    });
+
+    it('"Leave" button returns focus to the nav item', () => {
+      makeDirty();
+      const recipientNav = document.querySelector('[data-section="recipient"]');
+      recipientNav.focus();
+      recipientNav.click();
+
+      document.getElementById('modal-leave').click();
+
+      expect(document.activeElement).toBe(recipientNav);
     });
 
     it('clicking backdrop removes modal without navigating', () => {
