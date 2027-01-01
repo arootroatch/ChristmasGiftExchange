@@ -100,7 +100,7 @@ body:has(.exchange) {
 }
 
 .ghost-text {
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--text-over-photo);
   font-style: italic;
   font-size: 1em;
   text-align: center;
@@ -127,14 +127,14 @@ body:has(.exchange) {
   border-radius: var(--radius-sm);
   padding: 8px 20px;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-over-photo);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .ghost-house .ghost-house-btn:hover {
   background: rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.8);
+  color: #fff;
 }
 
 .ghost-house-minimal {

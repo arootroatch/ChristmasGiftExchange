@@ -12,6 +12,7 @@
 
 .edit-span {
   font-size: 0.7em;
+  cursor: text;
 }
 
 #control-strip {
@@ -46,7 +47,7 @@
 }
 
 #generate-hint {
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--text-over-photo);
   font-style: italic;
   font-size: 1em;
   max-width: 200px;
@@ -98,4 +99,9 @@
 
 #left-container.secret [data-testid="household"] select {
   width: 100%;
+}
+
+.house-name {
+  display: inline-block;
+  min-width: 2ch;
 }

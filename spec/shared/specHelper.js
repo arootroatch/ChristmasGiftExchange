@@ -169,7 +169,7 @@ export function shouldDisplaySuccessSnackbar(message) {
   expect(snackbar.textContent).toContain(message);
   expectColor(snackbar.style.color, "rgb(255, 255, 255)", "#fff");
   expectBorderColor(snackbar.style.border, "1px solid", "rgba(44, 184, 24, 0.4)");
-  expectColor(snackbar.style.background, "rgba(25, 140, 10, 0.9)");
+  expectColor(snackbar.style.background, "rgba(20, 117, 8, 0.9)");
 }
 
 export function shouldDisplayEmailTable(...names) {

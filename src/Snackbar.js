@@ -38,7 +38,7 @@ export function showSuccess(message) {
   region.setAttribute("aria-live", "polite");
   bar.style.color = "#fff";
   bar.style.border = "1px solid rgba(44, 184, 24, 0.4)";
-  bar.style.background = "rgba(25, 140, 10, 0.9)";
+  bar.style.background = "rgba(20, 117, 8, 0.9)";
   showMessage(message, successDuration);
 }
 

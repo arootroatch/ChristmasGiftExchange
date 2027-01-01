@@ -6,8 +6,13 @@
   margin: 0;
 }
 
+/* Out of sight but still read by screen readers */
 .dashboard-page h1 {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .dashboard-layout {
